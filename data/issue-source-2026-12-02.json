@@ -2,9 +2,9 @@
   "date": "2026-12-02",
   "path": "archives/2026-12-02.html.gz.b64.txt",
   "compression": "base64gzip",
-  "gemi_tabs": false,
-  "editorial_data": "data/editorial/2026-12-02-739ab77b67e9.json.gz.b64.txt",
-  "editorial_data_sha256": "739ab77b67e9119d59da5e7ea5ae76eb411cc0306ea27a13cc0a4572180e433b",
+  "gemi_tabs": true,
+  "editorial_data": "data/editorial/2026-12-02-1d828c23fa77.json.gz.b64.txt",
+  "editorial_data_sha256": "1d828c23fa77526df0f8758fc72009d1843b44e3923fd8b961f895e9dbfa7498",
   "editorial_fragments": 288,
   "edition_status": "normal_m0",
   "venues": 12,
@@ -19,16 +19,26 @@
       "forecast_sha256": "89521eae2927f35abf58102916f1cf9d6b55256be8f49076500cb73bf6c72787",
       "forecast_races": 144,
       "input_reference_sha256": "1c4916509a8cb71ca939254059258d8f8248765a09ea25e38cb991de4eaf12aa"
+    },
+    "gemi": {
+      "recorded_freeze_at_jst": "2026-12-02T05:07:30+09:00",
+      "receipt_freeze_at_jst": "2026-12-02T05:41:30+09:00",
+      "input_sha256": "ad68429b605a4d53fba42b6eeb47fe181751ed7b4a4e217c763c48b274aefe65",
+      "forecast_sha256": "d5ee6c4c8029600e4aeb57b9c06159a345ddc28bf358d3a5da39235c7f1becc0",
+      "instruction_version": "ochap.prediction.approved.v8",
+      "forecast_races": 144,
+      "bc_archive_status": "not_saved_unsupported_receipt_schema",
+      "effective_st_input_sha256": "e1786210230f567f613d19d5aab5dac6474bfe67cbc8c3329495eb393ba4b3e5"
     }
   },
   "post_deadline_reference_races": [],
-  "diagrams": false,
+  "diagrams": true,
   "diagram_policy": "slit-only.v1",
   "turn_diagrams": false,
   "forecast_drive_id": "1e7e0e1ryv4aU-W1PpvTtBGFUbEZosm-g",
   "shared_input_drive_id": "1fyWiiKKH0iYSpmhpl9oDBDvvD7ig4oQE",
   "prepared_at_jst": "2026-12-01T22:14:51.059Z",
-  "html_sha256": "6f34a73f1c3982398ee3bf4b5ff256e17227e7bcd0ae14ca681a9112b9120c0e",
+  "html_sha256": "1fececc4cc1de57504e898a1edcbf83503ca199fab497f6db9af357ae6a2a646",
   "model": "GPT-6 (Codex; exact backend variant not exposed)",
   "individual_timing_checks": {
     "frozen_before_0830_races": 144,
@@ -38,5 +48,18 @@
   "bc_freeze_archive": {
     "commit": "75300c17ade8f97e5d1c25d340de134cbf4aafc4",
     "path": "data/bc-freezes/2026-12-02/ocha-M0-89521eae2927f35abf58102916f1cf9d6b55256be8f49076500cb73bf6c72787.json"
-  }
+  },
+  "label": "2026-12-02 全国版",
+  "gemi_json": "data/gemi/2026-12-02.json.gz.b64.txt",
+  "gemi_data": "./data/gemi/2026-12-02.json",
+  "ochap_status": "published_original_preserved",
+  "gemi_status": "live_m0_pre_deadline",
+  "pair_comparison_eligible": false,
+  "reporter_input_versions_differ": true,
+  "pair_comparison_reason": "Base parent input SHA matches; Ocha adopted separately bound verified ST rescue, Gemi effective ST SHA differs. Independent receipt format and freeze timestamps need reconciliation.",
+  "gemi_script": "assets/gemi-reporter.js",
+  "slits_added_at_jst": "2026-12-02T07:21:45+09:00",
+  "original_html_sha256": "6f34a73f1c3982398ee3bf4b5ff256e17227e7bcd0ae14ca681a9112b9120c0e",
+  "consensus_json": "data/consensus/2026-12-02.json",
+  "consensus_reference_only": true
 }
