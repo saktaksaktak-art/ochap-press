@@ -13,7 +13,7 @@ check() {
   fi
 }
 check "index.html" "91be42b22f72ef61f30682e8db6c433a98539952"
-check "scripts/render_ochap_frozen.mjs" "33f1c2875a102af88c2dc3305ebede115b6b0f99"
+check "scripts/render_ochap_frozen.mjs" "739a1e7252be0bedff0bf6aa265d41b3325f0fa3" # 2026-12-02 owner-approved local course removal
 check "scripts/reader_methods.mjs" "86fb794cb427ac1a09caabd86c72fb1466a61c72"
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
 check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
@@ -24,4 +24,4 @@ if grep -Eq 'OchaPReaderPresentation\.(cleanMarkup|install)|readerPresentation\.
   echo "::error::Unapproved HTML filtering is active"
   exit 1
 fi
-echo "PASS: approved newspaper reader and generator unchanged."
+echo "PASS: approved newspaper reader and generator hashes match."
