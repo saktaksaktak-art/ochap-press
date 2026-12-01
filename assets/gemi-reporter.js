@@ -380,6 +380,16 @@
     </svg>`;
   }
 
+  // Reader projection only: preserve the frozen reporter source and all tickets.
+  function omitLocalCourseFigures(value) {
+    if (typeof value === 'string') return value.replace(/(?:[・、／]\s*)?当地[1-6１-６]C[（(][^）)]*[）)]/g, '');
+    if (Array.isArray(value)) return value.map(omitLocalCourseFigures);
+    if (value && typeof value === 'object') return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, omitLocalCourseFigures(item)])
+    );
+    return value;
+  }
+
   let records = {};
   let issueMeta = {};
   let sharedInputMeta = null;
@@ -1024,7 +1034,7 @@
       if (!data || data.date !== issueDate || data.reporter !== 'gemi' || typeof data.races !== 'object' || Array.isArray(data.races)) return;
       issueMeta = data;
       sharedInputMeta = (data.shared_input && typeof data.shared_input === 'object') ? data.shared_input : null;
-      records = data.races;
+      records = omitLocalCourseFigures(data.races);
       batchSwitch = true;
       try {
         for (const [article, info] of panes) {
