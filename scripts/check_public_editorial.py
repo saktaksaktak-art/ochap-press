@@ -74,7 +74,9 @@ def renderer_test():
     boat = lambda n: {'boat':n,'name':f'選手{n}', 'registration_number':4000+n,
         'program':{'average_start_timing':0.16}, 'st_metrics':{},
         'course':{'starts':10,'firstRate':10,'secondRate':20,'thirdRate':30,'top2Rate':30,'top3Rate':60,'averageST':0.16},
-        'course_stats_by_scope':{}}
+        'course_stats_by_scope':{'local_course':{'expected_course_stats':{
+            'starts':5,'first_rate_pct':17,'second_rate_pct_estimated':23,
+            'third_rate_pct_estimated':29,'average_st':0.18}}}}
     race = {'race_id':'v18-r1','venue_number':'18','venue_name':'徳山','race_number':1,
         'closed_at_jst':date+'T08:35:00+09:00', 'deadline_display':'08:35','marks':{'◎':1,'○':2,'▲':3,'△':4},
         'main':[[1,2,3],[1,2,4],[1,3,2],[1,3,4]],'reverse':[[3,1,2]],'predicted_methods_by_head':{'3':'まくり'},
@@ -106,7 +108,10 @@ def renderer_test():
         _, data = validate(html, date)
         assert b'<footer>' not in html and b'<svg ' in data['fragments']['v18-r1:st'].encode()
         assert '<td class="rank1">30<small>1位</small>' in html.decode()
-        assert '<h3>当地コース成績</h3><p class="small">データなし</p>' in html.decode()
+        # 2026-12-02: local course data is retired even when supplied upstream.
+        reader_text = html.decode() + ''.join(data['fragments'].values())
+        assert '当地コース成績' not in reader_text
+        assert '当地想定C' not in reader_text
         assert frozen_at.encode() not in html
         receipt = json.loads((root/f'data/issue-source-{date}.json').read_bytes())
         audit_bytes = read(root/receipt['editorial_data'])
