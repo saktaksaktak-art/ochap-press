@@ -110,6 +110,7 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
 
     for (var j = 0; j < toPublish.length; j++) {
       var b = toPublish[j];
+      var pagesCheck = OCHAP_PRESS_PAGES_HTTP_CHECK_(b.date, b.htmlGzB64Sha256);
       var receipt = {
         schema: cfg.receiptSchema,
         drive_input_fingerprint: b.driveInputFingerprint,
@@ -121,7 +122,9 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
         previous_head_sha: publishResult.previousHeadSha,
         html_drive_file_id: b.htmlFileId,
         html_policy: 'existing_complete_archive_preserved',
-        pages_deployment_verified: false,
+        pages_deployment_verified: pagesCheck.verified,
+        pages_verification_scope: 'public_reader_index_and_archive_sha256_not_deployment_api',
+        pages_http_evidence: pagesCheck,
         html_gz_b64_drive_file_id: b.htmlGzB64FileId,
         html_gz_b64_sha256: b.htmlGzB64Sha256,
         gemi_gz_b64_drive_file_id: b.gemiGzB64FileId,
@@ -129,7 +132,8 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
         gemi_public_json_drive_file_id: b.gemiPublicJsonFileId,
         consensus_json_drive_file_id: b.consensusJsonFileId,
         public_url: 'https://saktaksaktak-art.github.io/ochap-press/?date=' + b.date,
-        direct_html_url: 'https://saktaksaktak-art.github.io/ochap-press/ochap_press_' + b.date + '.html',
+        direct_html_url: 'https://saktaksaktak-art.github.io/ochap-press/?date=' + b.date,
+        archive_url: 'https://saktaksaktak-art.github.io/ochap-press/archives/' + b.date + '.html.gz.b64.txt',
         status: 'PUBLISHED_AND_GIT_COMMIT_VERIFIED'
       };
       OCHAP_PRESS_WRITE_RECEIPT_(folder, b.date, receipt, cfg);
@@ -157,6 +161,31 @@ function OCHAP_PRESS_INSTALL_AUTO_TRIGGER() {
   }
   var t = ScriptApp.newTrigger(handler).timeBased().everyMinutes(15).create();
   return { status: 'TRIGGER_INSTALLED', triggerId: t.getUniqueId(), handler: handler };
+}
+
+function OCHAP_PRESS_PAGES_HTTP_CHECK_(date, expectedSha) {
+  var base = 'https://saktaksaktak-art.github.io/ochap-press/';
+  var result = {verified:false, checked_at_jst:OCHAP_PRESS_NOW_JST_(), reader_http_status:null, index_http_status:null, archive_http_status:null, archive_sha256:null};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[0-9a-f]{64}$/.test(expectedSha || '')) return result;
+  try {
+    var opts = {muteHttpExceptions:true, followRedirects:false};
+    var reader = UrlFetchApp.fetch(base + '?date=' + date, opts);
+    result.reader_http_status = reader.getResponseCode();
+    var idx = UrlFetchApp.fetch(base + 'data/issue-index.json', opts);
+    result.index_http_status = idx.getResponseCode();
+    if (result.reader_http_status !== 200 || result.index_http_status !== 200) return result;
+    var entries = JSON.parse(idx.getContentText()).issues;
+    var matches = entries.filter(function(x) { return x.date === date; });
+    var path = 'archives/' + date + '.html.gz.b64.txt';
+    if (matches.length !== 1 || (matches[0].reader_path || matches[0].path) !== path || matches[0].compression !== 'base64gzip') return result;
+    var archive = UrlFetchApp.fetch(base + path, opts);
+    result.archive_http_status = archive.getResponseCode();
+    if (result.archive_http_status !== 200) return result;
+    var body = archive.getContentText().replace(/\s+/g, '');
+    result.archive_sha256 = OCHAP_PRESS_SHA256_HEX_(Utilities.newBlob(body).getBytes());
+    result.verified = result.archive_sha256 === expectedSha;
+  } catch (e) { result.error = 'HTTP_VERIFICATION_UNAVAILABLE'; }
+  return result;
 }
 
 function OCHAP_PRESS_GET_TOKEN_() {
