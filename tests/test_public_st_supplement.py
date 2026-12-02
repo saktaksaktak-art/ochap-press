@@ -57,6 +57,21 @@ class PublicST(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(b'{}','0'*64,self.html,self.day,self.now)
 
+    def test_invalid_values_are_not_silently_relabelled_as_source_blanks(self):
+        for value in ('loading', True, -1, 101, float('nan')):
+            row=deepcopy(self.row)
+            row['st_metrics_by_waku']['st_stability_pct'][0]=value
+            with self.subTest(value=value):
+                self.assertEqual(self.run_build(row),{})
+        row=deepcopy(self.row)
+        row['st_metrics_by_waku']['st_stability_pct']=[1,2]
+        self.assertEqual(self.run_build(row),{})
+
+    def test_test_only_material_does_not_reach_reader(self):
+        with self.assertRaisesRegex(ValueError,'Test-only'):
+            self.run_build(self.row,test_only=True)
+        self.assertEqual(self.run_build({**self.row,'test_only':True}),{})
+
     def test_private_checkpoint_roundtrip_and_clock(self):
         raw=json.dumps(dict(schema='ochap.hiyori-st-daily.v1',target_date_jst='20261116',
                             status='partial',records={'01:01':self.row})).encode()
@@ -71,3 +86,4 @@ class PublicST(unittest.TestCase):
                        dict(checkpointed_at_jst='2026-11-16T13:59:59+09:00')):
             with self.subTest(values=values), self.assertRaises(ValueError):
                 read_checkpoint(json.dumps({**env,**values}),self.day)
+

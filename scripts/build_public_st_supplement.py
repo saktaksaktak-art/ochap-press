@@ -11,9 +11,15 @@ import re
 import io
 import os
 import tempfile
+import math
 
 JST = timezone(timedelta(hours=9))
 KEYS = ('st_stability_pct', 'st_breakout_pct', 'st_late_pct')
+
+
+def reject_test_material(*docs):
+    if any(isinstance(d, dict) and (d.get('test_only') is True or d.get('test_fixture') is True) for d in docs):
+        raise ValueError('Test-only ST material cannot be published')
 
 
 def stamp(value, day):
@@ -30,6 +36,7 @@ def stamp(value, day):
 def read_checkpoint(encoded, day):
     """Decode the private GitHub handoff without copying the envelope to Pages."""
     envelope = json.loads(encoded)
+    reject_test_material(envelope)
     digest = envelope.get('raw_sha256')
     length = envelope.get('raw_bytes')
     if (envelope.get('schema') != 'ochap.acquisition-checkpoint.v1' or envelope.get('kind') != 'st'
@@ -43,6 +50,7 @@ def read_checkpoint(encoded, day):
     if len(raw) != length or sha256(raw).hexdigest() != digest:
         raise ValueError('ST checkpoint SHA/size mismatch')
     snapshot = json.loads(raw)
+    reject_test_material(snapshot)
     status = snapshot.get('status')
     records = snapshot.get('records')
     if status not in ('partial','complete') or envelope.get('source_status') != status or not isinstance(records,dict):
@@ -101,6 +109,7 @@ def build(raw, source_sha, html, day, now):
     if sha256(raw).hexdigest() != source_sha:
         raise ValueError('ST source SHA mismatch')
     source = json.loads(raw)
+    reject_test_material(source)
     if source.get('schema') != 'ochap.hiyori-st-daily.v1' or source.get('target_date_jst') != day.strftime('%Y%m%d'):
         raise ValueError('Wrong ST schema or date')
     reader = Reader()
@@ -109,6 +118,8 @@ def build(raw, source_sha, html, day, now):
     for k, r in source['records'].items():
         m = re.fullmatch(r'(\d{2}):(\d{2})', k)
         if not m or not isinstance(r, dict):
+            continue
+        if r.get('test_only') is True or r.get('test_fixture') is True:
             continue
         venue, race = map(int, m.groups())
         match = reader.races.get(f'v{venue:02d}-r{race}') or reader.races.get(f'v{venue}-r{race}')
@@ -134,11 +145,19 @@ def build(raw, source_sha, html, day, now):
         if not isinstance(data, dict):
             continue
         vals = []
+        malformed = False
         for name in KEYS:
             col = data.get(name)
-            if not isinstance(col, list) or len(col) != 6:
+            if name not in data:
+                # Retain compatibility with saved legacy partial observations.
                 col = [None] * 6
-            vals.append([v if type(v) in (float, int) and 0 <= v <= 100 else None for v in col])
+            elif (not isinstance(col, list) or len(col) != 6 or
+                  any(v is not None and (type(v) not in (float,int) or not math.isfinite(v) or not 0 <= v <= 100) for v in col)):
+                malformed = True
+                break
+            vals.append(list(col))
+        if malformed:
+            continue
         if not any(v is not None for col in vals for v in col):
             continue
         rows[k] = dict(acquired_at_jst=r['fetched_at_jst'], deadline_jst=end, racers=racers, metrics=vals)
@@ -204,3 +223,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+
