@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2026-12-02",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2026-12-02T15:18:25+09:00",
+  "checked_at_jst": "2026-12-02T15:28:25+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -5029,6 +5029,179 @@
         "refunds": []
       },
       "exacta_payout_yen": 460,
+      "refund_boats": []
+    },
+    {
+      "venue": "尼崎",
+      "venue_code": 13,
+      "race_no": 10,
+      "order": [
+        4,
+        1,
+        2
+      ],
+      "method": "抜き",
+      "trifecta_payout_yen": 2010,
+      "official_confirmed": false,
+      "result_status": "API_REPORTED",
+      "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261202.json",
+      "source_observed_at_jst": "2026-12-02T15:28:25+09:00",
+      "api_result": {
+        "date": "2026-12-02",
+        "stadium_number": 13,
+        "race_number": 10,
+        "wind_speed_source": "2m",
+        "wind_speed": 2,
+        "wind_direction_number_source": "西北西",
+        "wind_direction_number": 14,
+        "wave_height_source": "0cm",
+        "wave_height": 0,
+        "weather_number_source": "晴",
+        "weather_number": 1,
+        "air_temperature_source": "21.1℃",
+        "air_temperature": 21.1,
+        "water_temperature_source": "11.8℃",
+        "water_temperature": 11.8,
+        "technique_number_source": "抜き",
+        "technique_number": 5,
+        "remarks": null,
+        "racers": {
+          "1": {
+            "entry_number": 1,
+            "course_number": 1,
+            "start_timing_source": ".15",
+            "start_timing": 0.15,
+            "place_number_source": "2",
+            "place_number": 2,
+            "number_source": "4842",
+            "number": 4842,
+            "name": "山下 昂大"
+          },
+          "2": {
+            "entry_number": 2,
+            "course_number": 2,
+            "start_timing_source": ".18",
+            "start_timing": 0.18,
+            "place_number_source": "3",
+            "place_number": 3,
+            "number_source": "5073",
+            "number": 5073,
+            "name": "上原 健次郎"
+          },
+          "3": {
+            "entry_number": 3,
+            "course_number": 3,
+            "start_timing_source": ".13",
+            "start_timing": 0.13,
+            "place_number_source": "4",
+            "place_number": 4,
+            "number_source": "4382",
+            "number": 4382,
+            "name": "高山 智至"
+          },
+          "4": {
+            "entry_number": 4,
+            "course_number": 4,
+            "start_timing_source": ".11",
+            "start_timing": 0.11,
+            "place_number_source": "1",
+            "place_number": 1,
+            "number_source": "4278",
+            "number": 4278,
+            "name": "藤岡 俊介"
+          },
+          "5": {
+            "entry_number": 5,
+            "course_number": 5,
+            "start_timing_source": ".23",
+            "start_timing": 0.23,
+            "place_number_source": "6",
+            "place_number": 6,
+            "number_source": "4128",
+            "number": 4128,
+            "name": "川口 貴久"
+          },
+          "6": {
+            "entry_number": 6,
+            "course_number": 6,
+            "start_timing_source": ".14",
+            "start_timing": 0.14,
+            "place_number_source": "5",
+            "place_number": 5,
+            "number_source": "4735",
+            "number": 4735,
+            "name": "角山 雄哉"
+          }
+        },
+        "payouts": {
+          "trifecta": [
+            {
+              "combination": "4-1-2",
+              "amount": 2010,
+              "label": null
+            }
+          ],
+          "trio": [
+            {
+              "combination": "1=2=4",
+              "amount": 210,
+              "label": null
+            }
+          ],
+          "exacta": [
+            {
+              "combination": "4-1",
+              "amount": 850,
+              "label": null
+            }
+          ],
+          "quinella": [
+            {
+              "combination": "1=4",
+              "amount": 230,
+              "label": null
+            }
+          ],
+          "quinella_place": [
+            {
+              "combination": "1=4",
+              "amount": 120,
+              "label": null
+            },
+            {
+              "combination": "2=4",
+              "amount": 200,
+              "label": null
+            },
+            {
+              "combination": "1=2",
+              "amount": 120,
+              "label": null
+            }
+          ],
+          "win": [
+            {
+              "combination": "4",
+              "amount": 280,
+              "label": null
+            }
+          ],
+          "place": [
+            {
+              "combination": "4",
+              "amount": 100,
+              "label": null
+            },
+            {
+              "combination": "1",
+              "amount": 100,
+              "label": null
+            }
+          ]
+        },
+        "refunds": []
+      },
+      "exacta_payout_yen": 850,
       "refund_boats": []
     },
     {
@@ -11088,5 +11261,5 @@
     }
   ],
   "source_policy": "Unified third-party API; formal BC is separate.",
-  "result_changed_at_jst": "2026-12-02T15:18:25+09:00"
+  "result_changed_at_jst": "2026-12-02T15:28:25+09:00"
 }
