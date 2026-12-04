@@ -12,7 +12,7 @@ check() {
     return 1
   fi
 }
-check "index.html" "91be42b22f72ef61f30682e8db6c433a98539952"
+check "index.html" "be8bda1b68a42cceba3b7af5ae7451991527758e" # 2026-12-04 owner-approved super-teppan display name and cache version
 check "scripts/render_ochap_frozen.mjs" "739a1e7252be0bedff0bf6aa265d41b3325f0fa3" # 2026-12-02 owner-approved local course removal
 check "scripts/reader_methods.mjs" "86fb794cb427ac1a09caabd86c72fb1466a61c72"
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"

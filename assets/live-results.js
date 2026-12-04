@@ -91,7 +91,7 @@
       const payout=Number.isInteger(row.trifecta_payout_yen)&&row.trifecta_payout_yen>=100;
       const marks=feature.activeTypes(pick).map(group=>{
         const hit=pick[group].includes(row.order?.join('-'));
-        const label=hit?(group==='special_teppan'?'🎯 鉄板的中':'🔥 妙味クロス的中'):'';
+        const label=hit?(group==='special_teppan'?'🎯 スーパー鉄板的中':'🔥 妙味クロス的中'):'';
         return '<span class="special-badge '+group+(hit?' special-hit':'')+'">'+
           esc(hit?label+' '+(payout?yen(row.trifecta_payout_yen):'払戻待ち'):feature.labels[group])+'</span>';
       }).join('');

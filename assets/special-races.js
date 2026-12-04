@@ -3,7 +3,7 @@
   'use strict';
 
   const labels = {
-    special_teppan:'🎯 鉄板特選',
+    special_teppan:'🎯 スーパー鉄板レース',
     special_myoumi:'🔥 妙味特選',
     main_x_reverse:'お茶P本線 × Gemi兄逆張り',
     reverse_x_main:'Gemi兄本線 × お茶P逆張り'
