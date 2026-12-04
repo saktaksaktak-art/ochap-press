@@ -31,7 +31,12 @@
       !Array.isArray(data.races))return new Map();
     const eligible=window.OchaPConsensus.eligibleRaces(data,issue);
     const picks=new Map();
+    const scoped=data.comparison_policy==='ochap.strict-pair.v1'||issue?.comparison_policy==='ochap.strict-pair.v1';
+    if(scoped)picks.comparisonPolicy='ochap.strict-pair.v1';
     for(const race of data.races){
+      // Under the prospective policy only verified pairs may become strict
+      // special picks. Reference pairs remain visible in the comparison page.
+      if(scoped&&window.OchaPConsensus.comparisonStatus(data,race,issue)!=='match')continue;
       const {venue_code,race_no,race_id,deadline}=race;
       if(!Number.isInteger(venue_code)||venue_code<1||venue_code>24||!Number.isInteger(race_no)||race_no<1||
         race_no>12||typeof race.venue!=='string'||race_id!=='v'+venue_code+'-r'+race_no||!eligible(race)||
@@ -76,7 +81,8 @@
         deadline,pair_timing_eligible:true,reporters:{ocha:{categories:record.ocha},gemi:{categories:record.gemi}}
       });
     }
-    return races.length?{schema_version:'ochap.public.consensus.v1',edition:'M0',date,races}:null;
+    return races.length?{schema_version:'ochap.public.consensus.v1',edition:'M0',date,races,
+      ...(issue.comparison_policy?{comparison_policy:issue.comparison_policy}:{})}:null;
   }
 
   function load(date,issue,forecasts){
@@ -131,7 +137,8 @@
   function mount(root,picks,onJump){
     root.replaceChildren(element('h2','特選レース'));
     if(!picks?.size){
-      root.append(element('p',picks?'この号に該当する特選レースはありません。':'この号の一致予想を取得できませんでした。'));
+      root.append(element('p',picks?.comparisonPolicy?'厳格比較条件を確認できた特選レースはありません。参考比較は一致予想で確認できます。':
+        picks?'この号に該当する特選レースはありません。':'この号の一致予想を取得できませんでした。'));
       return;
     }
     const sorted=[...picks.values()].sort((a,b)=>Date.parse(a.deadline)-Date.parse(b.deadline)||

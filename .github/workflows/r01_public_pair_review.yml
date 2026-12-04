@@ -1,0 +1,23 @@
+name: R01 prospective public pair review
+on:
+  push:
+    branches: [r01-public-pair-review-20261204]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check assets/consensus.js
+          node --check assets/special-races.js
+          node scripts/test_r01_public_pair.js
+          node scripts/test_consensus_categories.js
+          node scripts/test_special_races.js

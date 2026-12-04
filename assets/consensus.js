@@ -67,6 +67,33 @@
   }
   const boat=n=>Number.isInteger(n)&&n>=1&&n<=6;
   const raceKey=r=>r.venue_code+':'+r.race_no;
+  const strictPolicy='ochap.strict-pair.v1';
+  // This is a consumer of the trusted server projection, not a new byte verifier.
+  // Public legacy snapshots have no strict attestation and keep their old display.
+  function comparisonStatus(data,r,issue){
+    if(data?.comparison_policy!==strictPolicy&&issue?.comparison_policy!==strictPolicy)return 'legacy';
+    const v=r?.strict_pair_evidence;
+    if(v?.status==='mismatch'||r?.input_versions_differ===true||data?.input_versions_differ===true)return 'mismatch';
+    const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+    if(data?.comparison_policy!==strictPolicy||v?.schema!==strictPolicy||v.status!=='match'||
+      v.reference_only!==false||r.reference_only!==false||r.formal_pair_verified!==true||
+      v.date!==data.date||issue?.date!==data.date||v.edition!=='M0'||data.edition!=='M0'||v.race_id!==r.race_id||
+      !v.instruction_version||![v.effective_input_sha256,v.handoff_sha256,v.instruction_sha256].every(hash)||
+      (issue.post_deadline_reference_races||[]).includes(r.race_id))return 'unverified';
+    const declared=r.original_sha256||data.source_hashes||{};
+    const pins=issue.original_sha256_by_race?.[r.race_id]||{ocha:issue.forecast_sha256,gemi:issue.gemi_original_sha256};
+    for(const rep of ['ocha','gemi']){
+      const sha=v.original_sha256?.[rep];
+      if(!hash(sha)||sha!==declared[rep]||sha!==pins[rep]||
+        !hash(v.freeze_receipt_sha256?.[rep])||!hash(v.read_receipt_sha256?.[rep]))return 'unverified';
+    }
+    if(v.read_receipt_sha256.ocha===v.read_receipt_sha256.gemi)return 'unverified';
+    return 'match';
+  }
+  function comparisonRows(data,races,issue,scope){
+    if(data?.comparison_policy!==strictPolicy&&issue?.comparison_policy!==strictPolicy)return races;
+    return races.filter(r=>scope==='strict'?comparisonStatus(data,r,issue)==='match':comparisonStatus(data,r,issue)!=='match');
+  }
   function eligibleRaces(data,issue){
     const cutoff=referenceCutoff(data,issue);
     const late=new Set(issue?.post_deadline_reference_races||[]);
@@ -182,20 +209,31 @@
       }
       return;
     }
-    const emptySnapshot=data.reference_only&&data.metrics['2'].n===0&&data.metrics['3'].n===0&&
+    const scoped=data.comparison_policy===strictPolicy;
+    const emptySnapshot=data.reference_only&&(data.metrics?.['2']?.n??0)===0&&(data.metrics?.['3']?.n??0)===0&&
       data.races.every(r=>!r.result);
     const [forecasts,manifest]=await Promise.all([
       Promise.resolve().then(()=>window.OchaPHitReporters?.load(date)).catch(()=>null),
-      emptySnapshot?getJSON('./data/issue-index.json').catch(()=>null):null
+      (emptySnapshot||scoped)?getJSON('./data/issue-index.json').catch(()=>null):null
     ]);
     if(mounted.get(root)!==state)return;
     let issue=manifest?.issues?.find(x=>x.date===date);
     let live=null,latestCheck=-Infinity,latestResults,fetching=false;
     let kind=new URL(location.href).searchParams.get('bet')==='2'?2:3,venue='',status='',page=0;
+    let scope=data.races.some(r=>comparisonStatus(data,r,issue)==='match')?'strict':'reference';
     function render(){
-      const races=live||data.races;
-      const m=live?liveMetrics(races,kind):data.metrics[String(kind)],key=ticketKey(kind),available=races.filter(r=>r[key].length);
+      const races=comparisonRows(data,live||data.races,issue,scope);
+      const m=scoped?liveMetrics(races.filter(r=>!r.result||(Array.isArray(r.result.order)&&Array.isArray(r.result.refunded_boats))),kind):
+        (live?liveMetrics(races,kind):data.metrics[String(kind)]),key=ticketKey(kind),available=races.filter(r=>r[key].length);
       root.replaceChildren(element('h2','お茶P Gemi兄　予想一致レース'));
+      if(scoped){
+        const scopeTabs=element('div',undefined,'public-controls');
+        for(const [value,name] of [['strict','厳格比較（保存証跡確認済み）'],['reference','参考比較（入力不一致・証跡不足）']]){
+          const b=element('button',name);b.type='button';b.setAttribute('aria-pressed',String(scope===value));
+          b.onclick=()=>{scope=value;page=0;render();};scopeTabs.append(b);
+        }
+        root.append(scopeTabs,element('p','厳格比較と参考比較の成績は混ぜません。','public-note'));
+      }
       const tabs=element('div',undefined,'public-controls consensus-kind');
       [2,3].forEach(k=>{const b=element('button',label[k]);b.type='button';b.setAttribute('aria-pressed',String(kind===k));b.onclick=()=>{kind=k;page=0;const u=new URL(location.href);u.searchParams.set('bet',String(k));history.replaceState(null,'',u.pathname+u.search+u.hash);render();};tabs.append(b);});root.append(tabs);
       root.append(element('p',kind===2?'両記者の本線3連単を1・2着に置き換え、重複を除いた共通券。':'本線・逆張り・舟券ナビの全区分で、両記者が共通して挙げた3連単。','public-note'));
@@ -206,7 +244,7 @@
         (m.missingPayout?'払戻確認待ち '+m.missingPayout+'R。':'')+
         (m.refundUnknown?'返還未確認 '+m.refundUnknown+'Rは返還額を含みません。':''):'照合できた結果を受信すると、速報収支を表示します。';
       root.append(element('p',live?liveNote:m.n===0?'成績は結果確定後に集計します。':'成績は'+snapshot+'時点の参考集計。的中率は通常レース、収支は事故・返還分を含む'+m.finance_races+'R・'+m.ticket_points+'点。一致して外れたRも含みます。','public-note'));
-      if(!live&&m.n>0){const evaluation=element('details',undefined,'public-card');evaluation.append(element('summary','一致予想は有効か'));
+      if(!scoped&&!live&&m.n>0){const evaluation=element('details',undefined,'public-card');evaluation.append(element('summary','一致予想は有効か'));
       const g=m.agreement_selection_test.gemi;
       const selectionSignal=g.holm_adjusted_p_four_tests<.05 && g.with_common_hits/g.with_common_n>g.without_common_hits/g.without_common_n;
       evaluation.append(element('p',selectionSignal?'レースを絞る手掛かりはありますが、共通券購入の優位性は未確認です。':'共通券購入の優位性は未確認です。共通券なしの比較群は'+g.without_common_n+'R。継続して検証します。'));
@@ -230,6 +268,10 @@
       rows.slice(page*12,page*12+12).forEach(r=>{
         const c=element('article',undefined,'public-card consensus-race');const head=element('div',undefined,'consensus-race-heading');
         head.append(element('h3',r.venue+' '+r.race_no+'R'),element('span',resultStatus(r,kind),'consensus-result'));c.append(head);
+        if(scoped){
+          const cmp=comparisonStatus(data,r,issue);
+          c.append(element('p',cmp==='match'?'厳格比較':cmp==='mismatch'?'参考比較：入力または公開結合の不一致':'参考比較：証跡未確認','public-note'));
+        }
         c.append(element('p','共通 '+r[key].length+'点','public-note'),ticketList(r[key]));
         const categories=element('details');
         categories.append(element('summary','買い目ごとの記者別区分'),commonTickets(r,kind,forecasts));
@@ -275,6 +317,6 @@
     }
     await state.refresh();
   }
-  window.OchaPConsensus={mount,ticketRoles,attachLiveResults,liveMetrics,readBulletin,eligibleRaces};
+  window.OchaPConsensus={mount,ticketRoles,attachLiveResults,liveMetrics,readBulletin,eligibleRaces,comparisonStatus,comparisonRows};
 })();
 
