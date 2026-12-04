@@ -13,7 +13,7 @@ check() {
   fi
 }
 check "index.html" "be8bda1b68a42cceba3b7af5ae7451991527758e" # 2026-12-04 owner-approved super-teppan display name and cache version
-check "scripts/render_ochap_frozen.mjs" "739a1e7252be0bedff0bf6aa265d41b3325f0fa3" # 2026-12-02 owner-approved local course removal
+check "scripts/render_ochap_frozen.mjs" "3535236ac7dc765a1b685c4bb15a30b08ae9c2ef" # 2026-12-04 owner-approved legacy grade reference table
 check "scripts/reader_methods.mjs" "86fb794cb427ac1a09caabd86c72fb1466a61c72"
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
 check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
