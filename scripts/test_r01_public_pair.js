@@ -22,7 +22,7 @@ assert.equal(cmp({...race,strict_pair_evidence:{...race.strict_pair_evidence,sta
 assert.equal(cmp({...race,strict_pair_evidence:{...race.strict_pair_evidence,effective_input_sha256:undefined},input_sha256:hash('a')}),'unverified');
 assert.equal(cmp({...race,strict_pair_evidence:{...race.strict_pair_evidence,read_receipt_sha256:{ocha:hash('5'),gemi:hash('5')}}}),'unverified');
 assert.equal(cmp(race,data,{...issue,forecast_sha256:hash('7')}),'unverified');
-assert.equal(cmp(race,data,undefined),'unverified');
+assert.equal(cmp(race,data,null),'unverified');
 assert.equal(cmp(race,data,{...issue,post_deadline_reference_races:[race.race_id]}),'unverified');
 assert.equal(cmp(race,{...data,input_versions_differ:true}),'mismatch');
 assert.equal(cmp(race,{...data,comparison_policy:undefined},{...issue,comparison_policy:undefined}),'legacy');
