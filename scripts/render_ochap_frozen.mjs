@@ -53,7 +53,7 @@ function dataTables(d,r){
  const ranks=keys.map(k=>ranked(d.boats,b=>b.course?.starts>0&&(k!=='averageST'||b.course[k]>0)?b.course[k]:null,k==='averageST'||k==='averageSTRank'));
  const course=d.boats.map(b=>`<tr><td>${badge(b.boat)} / ${b.boat}C</td>${keys.map((k,i)=>{const rank=i? ranks[i](b):null;return `<td class="${rank===1?'rank1':rank===2?'rank2':''}">${fmt(k==='averageST'&&!(b.course?.[k]>0)?null:b.course?.[k])}${rank===1||rank===2?`<small>${rank}位</small>`:''}</td>`;}).join('')}</tr>`).join('');
  const gradeOnly=courseScope(d)==='sg_g1',months=displayMonths(d);
- const mainCourse=gradeOnly?gradeTable(d,months):richCourseTable(d);
+ const mainCourse=gradeOnly?gradeTable(d,months)+legacyGradeReferenceTable(d):richCourseTable(d);
  const meth=renderReaderMethods(d,issueDate,courseBenchmark,badge,months);
  const st=d.boats.map(b=>`<tr><td>${badge(b.boat)}</td><td>${fmt(b.st_metrics.st_stability_pct)}</td><td>${fmt(b.st_metrics.st_breakout_pct)}</td><td>${fmt(b.st_metrics.st_late_pct)}</td></tr>`).join('');
 
@@ -63,6 +63,17 @@ const benchmarkPath=root+'data/course-national/'+issueDate+'.json';
 let courseBenchmark=null;
 if(fs.existsSync(benchmarkPath)){try{courseBenchmark=JSON.parse(fs.readFileSync(benchmarkPath,'utf8'));}
 catch{console.warn('Invalid optional national course benchmark; continuing without it.');}}
+function legacyGradeReferenceTable(d){
+ const refs=d.boats.map(b=>({b,r:b.legacy_grade_reference}));
+ if(!refs.some(x=>x.r))return '';
+ const keys=['starts','first_rate_pct','second_rate_pct_estimated','third_rate_pct_estimated','top2_rate_pct','top3_rate_pct'];
+ const heads=['表示母数','1着%','2着%参考差分','3着%参考差分','2連対%','3連対%'];
+ return '<h3>日和SG|G1旧表示区分（参考値・集計期間／級区分境界未確定）</h3><p>現行の全国SG・G1限定・期間検証済み成績とは別資料です。順位付け・決まり手・平均STへの代用は行いません。</p><div class="table-scroll"><table class="rich-course legacy-grade-reference"><thead><tr><th>艇/C・選手</th>'+heads.map(h=>'<th>'+h+'</th>').join('')+'<th>取得時刻</th></tr></thead><tbody>'+refs.map(({b,r})=>{
+  if(!r)return '<tr><td>'+badge(b.boat)+' / '+b.boat+'C<small>'+e(b.name)+'</small></td>'+keys.map(()=>'<td>未取得</td>').join('')+'<td>未取得</td></tr>';
+  if(r.schema!=='ochap.press.legacy-grade-reference.v1'||r.status!=='reference_only'||r.course!==b.boat||r.source_period_label!=='last1Year_grade_table')throw Error('Legacy reference contract invalid');
+  return '<tr><td>'+badge(b.boat)+' / '+b.boat+'C<small>'+e(b.name)+'</small></td>'+keys.map((k,i)=>'<td>'+e(i&&r.stats.starts===0?'0走':r.stats[k]==null?'未取得':r.stats[k])+'</td>').join('')+'<td>'+e(r.acquired_at_jst)+'</td></tr>';
+ }).join('')+'</tbody></table></div>';
+}
 function gradeTable(d,months){
  const fields=[['母数','starts'],['1着%','first_rate_pct'],['2着%','second_rate_pct_estimated'],
   ['3着%','third_rate_pct_estimated'],['2連対%','top2_rate_pct'],['3連対%','top3_rate_pct'],['C平均ST','average_st'],['ST順位','average_st_rank']];
