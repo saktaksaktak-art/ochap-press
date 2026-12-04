@@ -29,7 +29,7 @@ def fixture(mode):
     issue['gemi_public_payload_sha256']=hashlib.sha256(raw).hexdigest()
     if mode=='integrity':issue['gemi_public_payload_sha256']=h('0')
     return raw,projection,issue
-HTML="""<!doctype html><html lang="ja"><head><title>2026-12-05</title></head><body>
+HTML="""<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>2026-12-05</title></head><body>
 <header id="top"><p>2026/12/05</p></header>
 <table id="digest"><thead><tr><th>場</th><th>R</th><th>記者</th><th>本命</th><th>決まり手</th><th>本線</th></tr></thead><tbody><tr><td>桐生</td><td><a class="racejump" href="#v1-r1">1R</a></td><td>お茶P</td><td>◎1</td><td>逃げ</td><td><b class="ticket">1-2-3</b></td></tr></tbody></table>
 <main><article id="v1-r1"><div class="race-head"><h2>桐生1R</h2></div>
@@ -44,12 +44,16 @@ with sync_playwright() as pw:
         page=browser.new_page(viewport={'width':390,'height':844})
         def route(req):
             path=req.request.url.split('https://r05.test')[-1]
-            if path=='/':req.fulfill(status=200,content_type='text/html',body=HTML)
+            if path=='/':req.fulfill(status=200,content_type='text/html; charset=utf-8',body=HTML)
             elif path==f'/data/gemi/{DATE}.json' and encoding=='plain':req.fulfill(status=200,content_type='application/json',body=raw)
             elif path==f'/data/gemi/{DATE}.json.gz.b64.txt' and encoding=='gzip':req.fulfill(status=200,body=base64.b64encode(gzip.compress(raw)).decode())
             elif path==f'/data/consensus/{DATE}.json':req.fulfill(status=200,content_type='application/json',body=json.dumps(projection))
             else:req.fulfill(status=404,body='')
         page.route('**/*',route);page.goto('https://r05.test/')
+        roster=page.locator('article > section.section').first.locator('tbody td:nth-child(2)')
+        original=roster.evaluate_all('(nodes)=>nodes.map(n=>n.innerHTML)')
+        original_digest=page.locator('#digest tbody td').evaluate_all('(nodes)=>nodes.map(n=>n.innerHTML)')
+        assert original==['◎ A',' B'],original
         page.evaluate('(issue)=>{window.__OCHAP_ISSUE_INDEX__={issues:[issue]};window.__OCHAP_SELECTED_DATE__=issue.date}',issue)
         page.add_script_tag(content=(ROOT/'assets/consensus.js').read_text())
         page.add_script_tag(content=(ROOT/'assets/gemi-reporter.js').read_text())
@@ -69,7 +73,11 @@ with sync_playwright() as pw:
         else:assert not any('◎' in x or '○' in x for x in names),names
         page.locator('article .ochap-report-tabs button').nth(0).click()
         assert 'OCHA_ORIGINAL_1-2-3' in page.locator('#ocha-original').inner_text()
-        assert '◎ A' in page.locator('article table tbody td:nth-child(2)').first.inner_text()
+        assert page.locator('article').get_attribute('data-ochap-reporter-active')=='ocha'
+        restored=roster.evaluate_all('(nodes)=>nodes.map(n=>n.innerHTML)')
+        assert restored==original,(mode,encoding,restored,original)
+        assert page.locator('#digest tbody td').evaluate_all('(nodes)=>nodes.map(n=>n.innerHTML)')==original_digest
+        print('R05_BROWSER_CASE '+mode+' '+encoding+' PASS',flush=True)
         page.close()
     browser.close()
 print('R05_BROWSER 5/5 PASS (plain/gzip byte pins, three states, integrity failure, both reporter views)')
