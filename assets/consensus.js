@@ -73,9 +73,9 @@
   function comparisonStatus(data,r,issue){
     if(data?.comparison_policy!==strictPolicy&&issue?.comparison_policy!==strictPolicy)return 'legacy';
     const v=r?.strict_pair_evidence;
-    if(v?.status==='mismatch'||r?.input_versions_differ===true||data?.input_versions_differ===true)return 'mismatch';
+    if(v?.status==='mismatch'||r?.input_versions_differ===true||data?.input_versions_differ===true||issue?.input_versions_differ===true)return 'mismatch';
     const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
-    if(data?.comparison_policy!==strictPolicy||v?.schema!==strictPolicy||v.status!=='match'||
+    if(data?.comparison_policy!==strictPolicy||issue?.comparison_policy!==strictPolicy||v?.schema!==strictPolicy||v.status!=='match'||
       v.reference_only!==false||r.reference_only!==false||r.formal_pair_verified!==true||
       v.date!==data.date||issue?.date!==data.date||v.edition!=='M0'||data.edition!=='M0'||v.race_id!==r.race_id||
       !v.instruction_version||![v.effective_input_sha256,v.handoff_sha256,v.instruction_sha256].every(hash)||
@@ -88,6 +88,8 @@
         !hash(v.freeze_receipt_sha256?.[rep])||!hash(v.read_receipt_sha256?.[rep]))return 'unverified';
     }
     if(v.read_receipt_sha256.ocha===v.read_receipt_sha256.gemi)return 'unverified';
+    const proof=v.provider_observation_sha256;
+    if(!hash(proof?.ocha)||!hash(proof?.gemi)||proof.ocha===proof.gemi)return 'unverified';
     return 'match';
   }
   function comparisonRows(data,races,issue,scope){
@@ -209,15 +211,17 @@
       }
       return;
     }
-    const scoped=data.comparison_policy===strictPolicy;
+    const runtimeManifest=window.__OCHAP_ISSUE_INDEX__;
+    const runtimeIssue=runtimeManifest?.issues?.find(x=>x.date===date);
     const emptySnapshot=data.reference_only&&(data.metrics?.['2']?.n??0)===0&&(data.metrics?.['3']?.n??0)===0&&
       data.races.every(r=>!r.result);
     const [forecasts,manifest]=await Promise.all([
       Promise.resolve().then(()=>window.OchaPHitReporters?.load(date)).catch(()=>null),
-      (emptySnapshot||scoped)?getJSON('./data/issue-index.json').catch(()=>null):null
+      runtimeIssue?Promise.resolve(runtimeManifest):getJSON('./data/issue-index.json').catch(()=>null)
     ]);
     if(mounted.get(root)!==state)return;
     let issue=manifest?.issues?.find(x=>x.date===date);
+    const scoped=data.comparison_policy===strictPolicy||issue?.comparison_policy===strictPolicy;
     let live=null,latestCheck=-Infinity,latestResults,fetching=false;
     let kind=new URL(location.href).searchParams.get('bet')==='2'?2:3,venue='',status='',page=0;
     let scope=data.races.some(r=>comparisonStatus(data,r,issue)==='match')?'strict':'reference';

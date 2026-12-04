@@ -1,4 +1,4 @@
-name: R01 prospective public pair review
+name: R01 R05 prospective public pair review
 on:
   push:
     branches: [r01-public-pair-review-20261204]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,9 +15,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: |
+          node --check assets/gemi-reporter.js
           node --check assets/consensus.js
           node --check assets/special-races.js
           node scripts/test_r01_public_pair.js
+          node scripts/test_r05_input_status.js
           node scripts/test_consensus_categories.js
           node scripts/test_special_races.js
+          python scripts/check_reporter_attribution.py
+      - run: python -m pip install --quiet playwright
+      - run: python scripts/test_r05_input_status_browser.py

@@ -7,6 +7,83 @@
  */
 (() => {
   'use strict';
+  const POLICY='ochap.strict-pair.v1';
+  const validSha=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+  const normRace=id=>String(id||'').replace(/^v0*(\d+)-r0*(\d+)$/i,(_,v,n)=>'v'+Number(v)+'-r'+Number(n));
+  const scoped=(meta,issue,projection)=>[meta,issue,projection].some(x=>x?.comparison_policy===POLICY);
+  // Legacy display gate only. These aliases cannot certify an effective input match.
+  function legacyDisplayBlocked(meta,rec){
+    if(!meta||!rec)return false;
+    const allowed=[meta.sha256,meta.file_sha256,meta.canonical_sha256,meta.gate0_full_sha256,
+      meta.gate0_canonical_sha256,meta.normalized_mode_c_json_sha256,meta.normalized_mode_c_gz_sha256]
+      .filter(x=>typeof x==='string'&&x.length>=32);
+    const claims=[rec.input_sha256,rec.gate0_shared_input_sha256,rec.normalized_mode_c_json_sha256]
+      .filter(x=>typeof x==='string'&&x.length>=32);
+    return !!allowed.length&&!!claims.length&&!claims.some(x=>allowed.includes(x));
+  }
+  function inputStatus(meta,rec,raceId,issue,projection,payloadSha,compare){
+    const strict=scoped(meta,issue,projection);
+    const answer=(status,reason,blocked=false)=>({status,reason,strict,blocked});
+    if(!rec)return answer('unverified','original_unavailable');
+    if(!strict){
+      const blocked=legacyDisplayBlocked(meta?.shared_input,rec);
+      if(blocked)return answer('mismatch','legacy_display_binding_mismatch',true);
+      if(issue?.input_versions_differ===true||meta?.input_versions_differ===true)
+        return answer('mismatch','legacy_input_difference');
+      return answer('unverified','legacy_effective_proof_unavailable');
+    }
+    // Public projection is a trusted publication output, not a proof supplied by
+    // a reporter. It must bind to the selected issue AND the displayed bytes.
+    const expected=issue?.gemi_public_payload_sha256;
+    if(validSha(expected)&&validSha(payloadSha)&&expected!==payloadSha)
+      return answer('mismatch','public_payload_byte_mismatch',true);
+    const id=normRace(raceId);
+    if(issue?.date!==meta?.date||projection?.date!==meta?.date||
+       !Array.isArray(projection?.races))return answer('unverified','projection_unavailable');
+    const rows=projection.races.filter(x=>x?.race_id===id);
+    if(rows.length!==1)return answer('unverified','projection_race_missing_or_duplicate');
+    const row=rows[0],v=row.strict_pair_evidence;
+    const status=typeof compare==='function'?compare(projection,row,issue):'unverified';
+    if(status==='mismatch'||issue.input_versions_differ===true||meta.input_versions_differ===true)
+      return answer('mismatch','comparison_input_or_binding_mismatch');
+    if(status!=='match'||!validSha(expected)||payloadSha!==expected)
+      return answer('unverified','independent_proof_or_payload_pin_missing');
+    if(rec.status!=='published'||!rec.freeze_at||!rec.source_ref||rec.retrospective===true||meta.retrospective===true)
+      return answer('unverified','not_eligible_published_m0');
+    if(!/(Z|[+-]\d{2}:\d{2})$/.test(rec.freeze_at)||!Number.isFinite(Date.parse(rec.freeze_at))||
+       !Number.isFinite(Date.parse(row.deadline))||Date.parse(rec.freeze_at)>=Date.parse(row.deadline)||
+       Date.parse(rec.closing_at)!==Date.parse(row.deadline))return answer('unverified','race_time_unconfirmed');
+    const claims=[
+      [rec.effective_input_sha256,v.effective_input_sha256],
+      [meta.shared_input?.effective_input_sha256,v.effective_input_sha256],
+      [rec.input_read_receipt_sha256??meta.input_read_receipt_sha256,v.read_receipt_sha256.gemi],
+      [rec.input_handoff_sha256??meta.input_handoff_sha256,v.handoff_sha256],
+      [meta.instructions?.sha256,v.instruction_sha256]
+    ];
+    if(claims.some(([a,b])=>validSha(a)&&validSha(b)&&a!==b))return answer('mismatch','effective_read_binding_mismatch');
+    if(claims.some(([a,b])=>!validSha(a)||!validSha(b)))return answer('unverified','effective_read_binding_missing');
+    if(meta.instructions?.version!==v.instruction_version)return answer('mismatch','instruction_version_mismatch');
+    if(rec.input_read_receipt_sha256&&meta.input_read_receipt_sha256&&rec.input_read_receipt_sha256!==meta.input_read_receipt_sha256)
+      return answer('mismatch','conflicting_read_claims');
+    if(rec.input_handoff_sha256&&meta.input_handoff_sha256&&rec.input_handoff_sha256!==meta.input_handoff_sha256)
+      return answer('mismatch','conflicting_handoff_claims');
+    for(const cat of ['main','reverse','navi']){
+      const a=rec.bets?.[cat],b=row.reporters?.gemi?.categories?.[cat];
+      if(!Array.isArray(a)||!Array.isArray(b))return answer('unverified','published_category_missing');
+      if(new Set(a).size!==a.length||new Set(b).size!==b.length||
+         JSON.stringify([...a].sort())!==JSON.stringify([...b].sort()))
+        return answer('mismatch','public_ticket_binding_mismatch');
+    }
+    return answer('match','provider_bound_projection_confirmed');
+  }
+  function statusLabel(s){
+    if(s.status==='match')return '実効入力SHA一致・独立保存証跡確認済み';
+    if(s.reason==='public_payload_byte_mismatch')return '公開原稿SHA不一致（原稿の完全性を確認できないため表示停止）';
+    if(s.status==='mismatch')return '入力・結合不一致（参考比較のみ）';
+    return '実効入力SHA・独立保存証跡未確認（参考比較のみ）';
+  }
+  // Read-only status helpers for browser checks; no private evidence or state writes.
+  window.OchaPGemiInputStatus={inputStatus,statusLabel};
   const headerText = [
     document.querySelector('header#top > p')?.textContent || '',
     document.querySelector('header#top')?.textContent || '',
@@ -35,7 +112,7 @@
   // One initialization per document even if old archives and the entry page
   // both include the reporter script.
   window.__OCHAP_GEMI_REPORTER_INITIALIZED__ = true;
-  window.__OCHAP_GEMI_REPORTER_VERSION__ = '1.2.11-html-output-hardened';
+  window.__OCHAP_GEMI_REPORTER_VERSION__ = '1.2.12-r05-tristate';
 
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
@@ -382,7 +459,8 @@
 
   let records = {};
   let issueMeta = {};
-  let sharedInputMeta = null;
+  let publicationIssue = window.__OCHAP_ISSUE_INDEX__?.issues?.find(x=>x.date===issueDate)||null;
+  let pairProjection=null, publicPayloadSha=null;
   const panes = new Map();
 
   function resolveRaceRecord(raceId) {
@@ -396,25 +474,11 @@
     return null;
   }
 
-  function isInputShaMismatch(rec) {
-    if (!sharedInputMeta || !rec) return false;
-    const allowed = [
-      sharedInputMeta.sha256,
-      sharedInputMeta.file_sha256,
-      sharedInputMeta.canonical_sha256,
-      sharedInputMeta.gate0_full_sha256,
-      sharedInputMeta.gate0_canonical_sha256,
-      sharedInputMeta.normalized_mode_c_json_sha256,
-      sharedInputMeta.normalized_mode_c_gz_sha256
-    ].filter(x => typeof x === 'string' && x.length >= 32);
-    if (!allowed.length) return false;
-    const recShas = [
-      rec.input_sha256,
-      rec.gate0_shared_input_sha256,
-      rec.normalized_mode_c_json_sha256
-    ].filter(x => typeof x === 'string' && x.length >= 32);
-    if (!recShas.length) return false;
-    return !recShas.some(s => allowed.includes(s));
+  function raceInputStatus(raceId,rec){
+    return inputStatus(issueMeta,rec,raceId,publicationIssue,pairProjection,publicPayloadSha,window.OchaPConsensus?.comparisonStatus);
+  }
+  function statusNote(s){
+    return '<span class="note ochap-input-status" data-input-status="'+s.status+'">'+esc(statusLabel(s))+'</span>';
   }
 
   function gemiQuickBanner(raceId) {
@@ -428,8 +492,9 @@
     if (rec.status !== 'published' || !rec.freeze_at || !rec.source_ref) {
       return `<div class="ochap-gemi-quickbar"><b>✦ Gemi兄記者</b>：このレースは原稿未登録です。</div>`;
     }
-    if (isInputShaMismatch(rec)) {
-      return `<div class="ochap-gemi-quickbar"><b>✦ Gemi兄記者</b>：共通入力SHA-256不一致のため表示を停止しました。</div>`;
+    const input=raceInputStatus(raceId,rec);
+    if(input.blocked){
+      return `<div class="ochap-gemi-quickbar"><b>✦ Gemi兄記者</b>：${input.strict?statusNote(input):'共通入力SHA-256不一致のため表示を停止しました。'}</div>`;
     }
     const marks = rec.marks || {};
     const bets = rec.bets || {};
@@ -437,6 +502,7 @@
     const revSummary = diag.reverse_summary || {};
     const naviDetails = rec.navi_details || {};
     return `<div class="ochap-gemi-quickbar">
+      ${statusNote(input)}
       <div class="ochap-gemi-quickrow">
         <span><b>✦ Gemi兄 印</b>：<b>◎</b> ${boatBadge(marks.main)}　<b>○</b> ${boatBadge(marks.second)}　<b>▲</b> ${boatBadge(marks.third)}　<b>△</b> ${boatBadge(marks.fourth)}</span>
         <span><b>決まり手</b>：${boatBadge(marks.main)} <b>${esc(rec.predicted_method || '—')}</b></span>
@@ -458,8 +524,9 @@
     if (rec.status !== 'published' || !rec.freeze_at || !rec.source_ref) {
       return `<section class="section"><h3>Gemi兄記者の予想</h3><p class="ochap-gemi-status">このレースは原稿未登録です。</p></section>`;
     }
-    if (isInputShaMismatch(rec)) {
-      return `<section class="section"><h3>Gemi兄記者の予想</h3><p class="ochap-gemi-status">共通入力ハッシュ不一致のため表示を停止しました。</p></section>`;
+    const input=raceInputStatus(raceId,rec);
+    if(input.blocked){
+      return `<section class="section"><h3>Gemi兄記者の予想</h3><p class="ochap-gemi-status">${input.strict?statusNote(input):'共通入力ハッシュ不一致のため表示を停止しました。'}</p></section>`;
     }
     const raceTitle = article?.querySelector('.race-head h2')?.textContent || raceId;
     const bets = rec.bets || {};
@@ -533,6 +600,8 @@
     return `
       <section class="section">
         <h3>03 スタート体型・ST詳細（Gemi兄独自スリット予想）</h3>
+        <p>${statusNote(input)}</p>
+        ${input.strict&&input.status!=='match'?'<p class="note">上の共有資料はお茶P側の表示です。Gemi兄の実効入力との同一性は確認されていません。以下はGemi兄の独立予想です。</p>':''}
         ${slitSvg ? `<figure class="slit-figure">${slitSvg}</figure>` : ''}
         ${slitTableRows ? `<div class="scroll"><table><thead><tr><th>艇/C</th><th>選手・級</th><th>C平均ST</th><th>全国平均ST</th><th>ST順位</th><th>F数</th><th>Gemi兄スリット判定</th></tr></thead><tbody>${slitTableRows}</tbody></table></div>` : ''}
         ${rec.st_comment ? `<p class="note" style="margin-top:8px">${esc(rec.st_comment)}</p>` : ''}
@@ -682,19 +751,21 @@
   function buildGemiDigestCells(raceId, rowInfo) {
     const rec = resolveRaceRecord(raceId);
     if (!rec || rec.status !== 'published' || !rec.freeze_at || !rec.source_ref) {
-      if (rowInfo.gemiInitialCells) return rowInfo.gemiInitialCells;
+      if (rowInfo.gemiInitialCells&&!scoped(issueMeta,publicationIssue,pairProjection)) return rowInfo.gemiInitialCells;
       const msg = rec?.status === 'missed_cutoff'
         ? '<span class="note ochap-digest-unissued">Gemi兄 未掲載</span>'
         : '<span class="note ochap-digest-unissued">Gemi兄 未発行（予想なし）</span>';
       return rowInfo.hasReporterCol ? ['Gemi兄', '—', '—', msg] : ['—', '—', msg];
     }
-    if (isInputShaMismatch(rec)) {
-      const msg = '<span class="note ochap-digest-unissued">共通入力SHA-256不一致</span>';
-      return rowInfo.hasReporterCol ? ['Gemi兄', '—', '—', msg] : ['—', '—', msg];
+    const input=raceInputStatus(raceId,rec);
+    if(input.blocked){
+      const msg=input.strict?statusNote(input):'<span class="note ochap-digest-unissued">共通入力SHA-256不一致</span>';
+      return rowInfo.hasReporterCol?['Gemi兄','—','—',msg]:['—','—',msg];
     }
-    if (rowInfo.gemiInitialCells) {
-      const restored = rowInfo.gemiInitialCells.slice();
-      if (rowInfo.hasReporterCol && restored.length >= 4) restored[0] = 'Gemi兄';
+    if(rowInfo.gemiInitialCells&&!input.strict){
+      const restored=rowInfo.gemiInitialCells.slice();
+      if(rowInfo.hasReporterCol&&restored.length>=4)restored[0]='Gemi兄';
+      restored[restored.length-1]+=statusNote(input);
       return restored;
     }
     const marks = rec.marks || {};
@@ -716,15 +787,16 @@
     const markHtml = marks.main ? `◎${bnumSpan(marks.main)}` : '—';
     const methodHtml = esc(rec.predicted_method || '—');
     if (rowInfo.hasReporterCol) {
-      return ['Gemi兄', markHtml, methodHtml, ticketsHtml];
+      return ['Gemi兄', markHtml, methodHtml, ticketsHtml+statusNote(input)];
     }
-    return [markHtml, methodHtml, ticketsHtml];
+    return [markHtml, methodHtml, ticketsHtml+statusNote(input)];
   }
 
   function syncSharedRosterMarks(article, showGemi) {
     if (!article) return;
     const rec = resolveRaceRecord(article.id);
-    const marks = rec?.marks || {};
+    const input=raceInputStatus(article.id,rec);
+    const marks=(input.blocked||(input.strict&&input.status!=='match'))?{}:(rec?.marks||{});
     const gemiMarkByBoat = {};
     if (marks.main) gemiMarkByBoat[String(marks.main)] = '◎';
     if (marks.second) gemiMarkByBoat[String(marks.second)] = '○';
@@ -745,7 +817,7 @@
       if (!nameTd.dataset.ochapOrigHtml) {
         nameTd.dataset.ochapOrigHtml = nameTd.innerHTML;
       }
-      if (!showGemi || !rec || rec.status !== 'published') {
+      if (!showGemi || ((!rec || rec.status !== 'published')&&!input.strict)) {
         nameTd.innerHTML = nameTd.dataset.ochapOrigHtml;
       } else {
         const gSym = gemiMarkByBoat[boatNum] || '';
@@ -892,44 +964,47 @@
     syncDigestRow(article.id, article.dataset.ochapReporterActive === 'gemi');
   }
   if (!issueDate) return;
-  async function loadGemiIssueData(date) {
-    for (const path of [`./data/gemi/${date}.json`, `./data/gemi/${date}.json.gz.b64.txt`]) {
-      try {
-        const resp = await fetch(path, { cache: 'no-store' });
-        if (!resp.ok) continue;
-        const rawText = (await resp.text()).trim();
-        if (!rawText) continue;
-        if (rawText.startsWith('{')) {
-          const parsed = JSON.parse(rawText);
-          if (parsed && parsed.races && Object.keys(parsed.races).length > 0) return parsed;
-          if (path.endsWith('.json')) continue;
-          return parsed;
-        }
-        if (/^[A-Za-z0-9+/=\s]+$/.test(rawText) && ('DecompressionStream' in window)) {
-          const clean = rawText.replace(/\s+/g, '');
-          const bin = atob(clean);
-          const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-          const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-          const decompressed = await new Response(stream).text();
-          const parsed = JSON.parse(decompressed);
-          if (parsed && parsed.races && Object.keys(parsed.races).length > 0) return parsed;
-        }
-      } catch (_) {}
+  async function decodedIssue(bytes){
+    const rawText=new TextDecoder().decode(bytes);
+    const parsed=JSON.parse(rawText.trim());
+    if(!parsed||!parsed.races||!Object.keys(parsed.races).length)return null;
+    let sha=null;
+    try{
+      if(scoped(parsed,publicationIssue,null)&&window.crypto?.subtle){
+        sha=Array.from(new Uint8Array(await window.crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+      }
+    }catch(_){}
+    return {data:parsed,sha};
+  }
+  async function decodeCompressed(text){
+    if(!('DecompressionStream' in window)||!(/^[A-Za-z0-9+/=\s]+$/).test(text))return null;
+    const bytes=Uint8Array.from(atob(text.replace(/\s+/g,'')),c=>c.charCodeAt(0));
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return decodedIssue(new Uint8Array(await new Response(stream).arrayBuffer()));
+  }
+  async function loadGemiIssueData(date){
+    for(const path of [`./data/gemi/${date}.json`,`./data/gemi/${date}.json.gz.b64.txt`]){
+      try{
+        const resp=await fetch(path,{cache:'no-store'});
+        if(!resp.ok)continue;
+        const bytes=new Uint8Array(await resp.arrayBuffer()),text=new TextDecoder().decode(bytes).trim();
+        if(!text)continue;
+        const found=text.startsWith('{')?await decodedIssue(bytes):await decodeCompressed(text);
+        if(found)return found;
+      }catch(_){}
     }
-    const inlineEl = document.getElementById('ochap-gemi-payload');
-    if (inlineEl && inlineEl.textContent) {
-      try {
-        const clean = inlineEl.textContent.trim().replace(/\s+/g, '');
-        if (clean && ('DecompressionStream' in window)) {
-          const bin = atob(clean);
-          const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-          const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-          const decompressed = await new Response(stream).text();
-          const parsed = JSON.parse(decompressed);
-          if (parsed && parsed.races && Object.keys(parsed.races).length > 0) return parsed;
-        }
-      } catch (_) {}
+    const inlineEl=document.getElementById('ochap-gemi-payload');
+    if(inlineEl?.textContent){
+      try{return await decodeCompressed(inlineEl.textContent.trim());}catch(_){}
     }
+    return null;
+  }
+  async function loadPairProjection(date){
+    if(!scoped(issueMeta,publicationIssue,null))return null;
+    try{
+      const resp=await fetch(`./data/consensus/${date}.json`,{cache:'no-store'});
+      if(resp.ok)return await resp.json();
+    }catch(_){}
     return null;
   }
 
@@ -1020,11 +1095,15 @@
   }
 
   loadGemiIssueData(issueDate)
-    .then(data => {
+    .then(async loaded => {
+      const data=loaded?.data;
       if (!data || data.date !== issueDate || data.reporter !== 'gemi' || typeof data.races !== 'object' || Array.isArray(data.races)) return;
-      issueMeta = data;
-      sharedInputMeta = (data.shared_input && typeof data.shared_input === 'object') ? data.shared_input : null;
-      records = data.races;
+      issueMeta=data;publicPayloadSha=loaded.sha;records=data.races;
+      // The root reader already supplies the issue manifest. Direct archive
+      // URLs without it remain reference-only, rather than guessing a pin.
+      pairProjection=await loadPairProjection(issueDate);
+      if(scoped(issueMeta,publicationIssue,pairProjection)&&document.readyState==='loading')
+        await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
       batchSwitch = true;
       try {
         for (const [article, info] of panes) {

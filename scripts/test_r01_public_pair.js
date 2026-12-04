@@ -13,7 +13,8 @@ const race={race_id:'v1-r1',venue_code:1,race_no:1,venue:'桐生',deadline:date+
  reporters:{ocha:{categories:cats},gemi:{categories:cats}},
  strict_pair_evidence:{schema:policy,status:'match',reference_only:false,date,edition:'M0',race_id:'v1-r1',
  effective_input_sha256:hash('a'),handoff_sha256:hash('b'),instruction_sha256:hash('c'),instruction_version:'v8',
- original_sha256:pins,freeze_receipt_sha256:{ocha:hash('3'),gemi:hash('4')},read_receipt_sha256:{ocha:hash('5'),gemi:hash('6')}}};
+ original_sha256:pins,freeze_receipt_sha256:{ocha:hash('3'),gemi:hash('4')},read_receipt_sha256:{ocha:hash('5'),gemi:hash('6')},
+ provider_observation_sha256:{ocha:hash('8'),gemi:hash('9')}}};
 const data={schema_version:'ochap.public.consensus.v1',date,edition:'M0',comparison_policy:policy,source_hashes:pins,races:[race]};
 const cmp=(r=race,d=data,i=issue)=>comparisonStatus(d,r,i);
 assert.equal(cmp(),'match');
