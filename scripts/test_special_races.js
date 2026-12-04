@@ -17,7 +17,9 @@ const context={window:{},async fetch(){return {ok:false};}};
 for(const name of ['consensus','hit-reporters','special-races']){
   vm.runInNewContext(fs.readFileSync('assets/'+name+'.js','utf8'),context);
 }
-const {select,score,load}=context.window.OchaPSpecial;
+const {select,score,load,labels}=context.window.OchaPSpecial;
+assert.equal(labels.special_teppan,'🎯 スーパー鉄板レース');
+assert.equal(labels.special_myoumi,'🔥 妙味特選');
 const picks=select(data,issue);
 assert.equal(data.races.length,156);
 assert.equal(rows.length,156);

@@ -30,7 +30,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     page.goto(url + "2026-11-16&view=special")
     cards = page.locator(".special-card")
     expect(cards).to_have_count(12)
-    expect(cards.filter(has_text="🎯 鉄板特選")).to_have_count(6)
+    expect(cards.filter(has_text="🎯 スーパー鉄板レース")).to_have_count(6)
     expect(cards.filter(has_text="🔥 妙味特選")).to_have_count(6)
     expect(page.locator("#ochap-public-roles button")).to_have_text(["予想","お気に入り場","特選レース","買い目一致","結果速報","記者比較"])
     top = page.locator("#ochap-public-roles button").evaluate_all(
