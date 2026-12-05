@@ -29,13 +29,19 @@
   function select(data,issue,forecasts={}){
     if(data?.schema_version!=='ochap.public.consensus.v1'||data.edition!=='M0'||data.date!==issue?.date||
       !Array.isArray(data.races))return new Map();
+    data=window.OchaPConsensus.normalizePublishedData(data);
+    const reference=window.OchaPConsensus.isUnverifiedComparison(data);
     const eligible=window.OchaPConsensus.eligibleRaces(data,issue);
+    const late=new Set(issue?.post_deadline_reference_races||[]);
+    const comparable=r=>reference||r.input_versions_differ===true
+      ?!late.has(r.race_id)&&Number.isFinite(Date.parse(r.deadline))
+      :eligible(r);
     const picks=new Map();
     for(const race of data.races){
       const {venue_code,race_no,race_id,deadline}=race;
       if(!Number.isInteger(venue_code)||venue_code<1||venue_code>24||!Number.isInteger(race_no)||race_no<1||
-        race_no>12||typeof race.venue!=='string'||race_id!=='v'+venue_code+'-r'+race_no||!eligible(race)||
-        new Date(Date.parse(deadline)+9*3600000).toISOString().slice(0,10)!==data.date)continue;
+        race_no>12||typeof race.venue!=='string'||race_id!=='v'+venue_code+'-r'+race_no||!comparable(race)||
+        !Number.isFinite(Date.parse(deadline))||new Date(Date.parse(deadline)+9*3600000).toISOString().slice(0,10)!==data.date)continue;
       const ocha=tickets(race,'ocha','main'),gemi=tickets(race,'gemi','main');
       const main=intersection(ocha,gemi);
       const forecast=forecasts?.[race_id];
@@ -48,7 +54,7 @@
       const myoumi=[...new Set([...crossForward,...crossReverse])];
       if(!teppan.length&&!myoumi.length)continue;
       picks.set(race_id,{
-        race_id,venue_code,race_no,venue:race.venue,deadline,closing_time:closedAt.format(new Date(deadline)),
+        race_id,venue_code,race_no,venue:race.venue,reference_only:reference||race.input_versions_differ===true,reference_timing_unverified:!eligible(race),deadline,closing_time:closedAt.format(new Date(deadline)),
         ochaMark:validBoat(ochaMark)?String(ochaMark):null,gemiMark:validBoat(gemiMark)?String(gemiMark):null,
         ochaMethod:race.ocha_method||forecast?.ocha?.predicted_method,
         gemiMethod:race.gemi_method||forecast?.gemi?.predicted_method,
@@ -100,7 +106,7 @@
   }
 
   function score(rows,picks,group){
-    const eligible=rows.filter(row=>picks.get(key(row))?.[group].length);
+    const eligible=rows.filter(row=>!picks.get(key(row))?.reference_timing_unverified&&picks.get(key(row))?.[group].length);
     const forecasts=Object.fromEntries(eligible.map(row=>[key(row),{special:{main:picks.get(key(row))[group]}}]));
     const result=window.OchaPHitReporters.score(eligible,forecasts,'special','main','three');
     return {...result,target:eligible.length,
@@ -124,6 +130,7 @@
       if(!header||header.querySelector('.special-badges'))continue;
       const badges=element('span',undefined,'special-badges');
       badges.append(...activeTypes(pick).map(type=>badge(type)));
+      if(pick.reference_only)badges.append(element('span','参考比較','public-note'));
       header.append(badges);
     }
   }
@@ -134,6 +141,7 @@
       root.append(element('p',picks?'この号に該当する特選レースはありません。':'この号の一致予想を取得できませんでした。'));
       return;
     }
+    if([...picks.values()].some(p=>p.reference_only))root.append(element('p','参考比較：入力版不一致または正式認証未成立の一致予想も表示します。正式BC対象外。締切前確認済みのものだけ参考成績を集計します。','public-note'));
     const sorted=[...picks.values()].sort((a,b)=>Date.parse(a.deadline)-Date.parse(b.deadline)||
       a.venue_code-b.venue_code||a.race_no-b.race_no);
     const isToday=jstDay(new Date())===jstDay(new Date(sorted[0].deadline));
@@ -186,6 +194,7 @@
         const head=element('div',undefined,'special-card-head');
         head.append(heading,element('span',(isToday&&Date.parse(pick.deadline)<=now?'締切済 ':'締切 ')+pick.closing_time,'public-note'),badges);
         card.append(head);
+        if(pick.reference_only)card.append(element('p','参考比較・正式BC対象外'+(pick.reference_timing_unverified?'（締切前認証未確認）':''),'public-note'));
         const summaryTickets=[...new Set([...pick.special_teppan,...pick.special_myoumi])];
         const tickets=element('div',undefined,'special-tickets');
         tickets.append(...summaryTickets.map(ticket=>element('span',ticket)));
