@@ -63,3 +63,19 @@ async function fallback(){
   console.log('PASS: 156R benchmarks, both cross directions, payout/refund, pre-deadline source and missing results');
 }
 fallback().catch(error=>{console.error(error);process.exitCode=1;});
+
+const current=read('data/consensus/2026-12-05.json');
+const currentIssue=read('data/issue-index.json').issues.find(x=>x.date===current.date);
+const referencePicks=select(current,currentIssue);
+assert.equal(current.races.length,168);
+assert.equal(Array.from(referencePicks.values()).filter(p=>p.special_teppan.length===4).length,22);
+assert.ok(Array.from(referencePicks.values()).every(p=>p.reference_only===true&&p.reference_timing_unverified===true));
+assert.equal(score([{venue_code:12,race_no:7}],referencePicks,'special_teppan').target,0);
+const adapted=context.window.OchaPConsensus.normalizePublishedData(current);
+assert.equal(adapted.races.filter(r=>r.exacta.length).length,147);
+assert.equal(adapted.races.filter(r=>r.trifecta.length).length,167);
+assert.equal(adapted.races[0].venue,'戸田');
+assert.equal(adapted.races[0].deadline,'2026-12-05T10:45:00+09:00');
+assert.equal(current.races[0].deadline,'10:45');
+assert.equal(select({...current,races:[current.races[0]]},{...currentIssue,post_deadline_reference_races:[current.races[0].race_id]}).size,0);
+console.log('PASS: followup schema, 22 full matches, reference-only exclusion and input preservation');
