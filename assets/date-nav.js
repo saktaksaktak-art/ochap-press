@@ -47,6 +47,10 @@
     settlement.src='./assets/forecast-settlement.js?v=20261121-inline3';
     document.body.append(settlement);
   }, {once:true});
-  toolbar.append(label,chooser,refresh);
+  const heatmap = document.createElement('a');
+  heatmap.href = './bc-heatmap.html';
+  heatmap.textContent = '予想成績ヒートマップ';
+  heatmap.className = 'ochap-issue-refresh';
+  toolbar.append(label,chooser,refresh,heatmap);
   (document.querySelector('header#top') || document.querySelector('header') || document.querySelector('main') || document.body.firstElementChild || document.body).before(toolbar);
 })();
