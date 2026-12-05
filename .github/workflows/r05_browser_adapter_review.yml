@@ -1,0 +1,61 @@
+name: R05 browser adapter isolated delta
+on:
+  push:
+    branches: [r05-browser-adapter-review-20261205]
+    paths: ['scripts/r05_browser_transport.js','scripts/build_r05_browser_candidate.js','scripts/test_r05_browser_adapter.py','.github/workflows/r05_browser_adapter_review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  delta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify scope and reuse prior evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --name-only 06c5156daf992ee16255d679dcaed9d4447dec93 HEAD | tee "$RUNNER_TEMP/r05-browser-delta.txt"
+          diff -u <(printf '%s\n' .github/workflows/r05_browser_adapter_review.yml docs/R05_BROWSER_ADAPTER_REVIEW.md scripts/build_r05_browser_candidate.js scripts/r05_browser_transport.js scripts/test_r05_browser_adapter.py) "$RUNNER_TEMP/r05-browser-delta.txt"
+          gh api repos/$GITHUB_REPOSITORY/actions/jobs/145365607284/logs > "$RUNNER_TEMP/r05-old.log"
+          grep -F 'R05_TRISTATE {"tests":29,"old_races":156,"legacy_strict_matches":0}' "$RUNNER_TEMP/r05-old.log"
+          grep -F 'R05_BROWSER 5/5 PASS' "$RUNNER_TEMP/r05-old.log"
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15912014731/zip > "$RUNNER_TEMP/r05-policy.zip"
+          echo "65c05d2b8727505d2d0639aa2f054a1de18c6f014e5190eb9233156736b7f600  $RUNNER_TEMP/r05-policy.zip" | sha256sum -c -
+          python - <<'PY'
+          import zipfile,json,os
+          with zipfile.ZipFile(os.environ['RUNNER_TEMP']+'/r05-policy.zip') as z:
+              x=json.loads(z.read('r05-policy-report.json'));assert x['delta_tests']==14 and x['actual_races']==168
+          PY
+      - name: Build private candidate
+        run: |
+          node scripts/build_r05_browser_candidate.js "$RUNNER_TEMP/r05-browser-candidate.js"
+          node --check "$RUNNER_TEMP/r05-browser-candidate.js"
+      - run: python -m pip install --quiet playwright
+      - name: Browser delta only
+        run: |
+          set -euo pipefail
+          python scripts/test_r05_browser_adapter.py | tee "$RUNNER_TEMP/r05-browser-tests.txt"
+      - name: Preserve source
+        if: always()
+        run: test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r05-browser-adapter-evidence
+          path: |
+            ${{ runner.temp }}/r05-browser-delta.txt
+            ${{ runner.temp }}/r05-browser-tests.txt
+            ${{ runner.temp }}/r05-browser-candidate.js
+          retention-days: 14
