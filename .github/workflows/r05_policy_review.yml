@@ -1,0 +1,50 @@
+name: R05 latest policy isolated delta
+on:
+  push:
+    branches: [r05-policy-reconcile-review-20261205]
+    paths: ['scripts/r05_policy_review.js','scripts/test_r05_policy_review.js','.github/workflows/r05_policy_review.yml']
+permissions:
+  contents: read
+jobs:
+  delta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Confirm scope and exact reused R05 functions
+        run: |
+          set -euo pipefail
+          git diff --name-only 7061e6bd8f0aa6455debb4da0d3daaa61e0cced3 HEAD | tee "$RUNNER_TEMP/r05-delta.txt"
+          diff -u <(printf '%s\n' .github/workflows/r05_policy_review.yml docs/R05_POLICY_REVIEW.md scripts/r05_policy_review.js scripts/test_r05_policy_review.js) "$RUNNER_TEMP/r05-delta.txt"
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+          def old(path):return subprocess.check_output(['git','show','d79397c8a9711d8e6cffa809d7b9d137646b50ea:'+path]).decode()
+          g=old('assets/gemi-reporter.js');c=old('assets/consensus.js')
+          src=Path('scripts/r05_policy_review.js').read_text()
+          assert g[g.index('  const POLICY='):g.index('  function statusLabel(')] in src
+          assert c[c.index('  const strictPolicy='):c.index('  function comparisonRows(')] in src
+          print('R05 exact source reuse verified')
+          PY
+      - name: Delta tests and fixed actual issue
+        run: |
+          set -euo pipefail
+          node scripts/test_r05_policy_review.js | tee "$RUNNER_TEMP/r05-tests.txt"
+      - name: Preserve source
+        if: always()
+        run: test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r05-policy-review-evidence
+          path: |
+            ${{ runner.temp }}/r05-delta.txt
+            ${{ runner.temp }}/r05-tests.txt
+            ${{ runner.temp }}/r05-policy-report.json
+          retention-days: 14
