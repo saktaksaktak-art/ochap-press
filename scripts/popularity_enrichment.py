@@ -128,7 +128,7 @@ def fetch_html(url):
         except Exception:
             pass
 
-def enrich(payload, fetcher=fetch_html, sleeper=time.sleep, limit=MAX_REQUESTS):
+def enrich(payload, fetcher=fetch_html, sleeper=time.sleep, limit=MAX_REQUESTS, *, clock=lambda: datetime.now(JST)):
     """At most 12 missing races per existing run; no repeat for unchanged settlement.
     Match both ordered combinations and both amounts. A failure leaves the API row intact.
     """
@@ -137,6 +137,12 @@ def enrich(payload, fetcher=fetch_html, sleeper=time.sleep, limit=MAX_REQUESTS):
     pending=[row for row in payload['races'] if not all(k in row for k in FIELDS)
              and isinstance(row.get('exacta_payout_yen'),int)]
     pending.sort(key=lambda r:(r.get('source_observed_at_jst',''),r['race_no'],r['venue_code']),reverse=True)
+    # Rotate only the selection order. A stable pending set advances one
+    # position per 20-minute bucket (including the observed 20-minute runs).
+    # Two ten-minute slots can share a bucket; no new requests or retry state.
+    if len(pending)>1:
+        offset=(int(clock().timestamp())//1200)%len(pending)
+        pending=pending[offset:]+pending[:offset]
     count=requests=failures=0
     for row in pending[:limit]:
         if requests:sleeper(1.0)
