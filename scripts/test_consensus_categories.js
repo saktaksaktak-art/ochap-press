@@ -124,6 +124,32 @@ async function testRefresh(){
   assert.match(followupRoot.text,/共通券的中2\/2R/);
   assert.match(followupRoot.text,/5番人気|3番人気/);
   console.log('PASS: followup without metrics mounts and displays results');
+  const sourceA={categories:{main:['1-2-3'],reverse:[],navi:[]}};
+  const sourceB={categories:{main:['2-1-3'],reverse:[],navi:[]}};
+  const missingData={...followup,reference_only:false,coverage:{expected_races:5},races:[
+    {race_id:'v2-r1',venue:'戸田',race_no:1,exacta:[],trifecta:[],reporters:{ocha:sourceA,gemi:sourceB}},
+    {race_id:'v3-r1',venue:'江戸川',race_no:1,exacta:[],trifecta:[],reporters:{ocha:sourceA}},
+    {race_id:'v3-r2',venue:'江戸川',race_no:2,exacta:[],trifecta:[],reporters:{}},
+    {race_id:'v2-r2',venue:'戸田',race_no:2,exacta:['1-2'],trifecta:['1-2-3'],reporters:{ocha:sourceA,gemi:sourceA}}
+  ]};
+  const missingCtx={...testContext,window:{},async fetch(path){return {ok:true,json:()=>missingData};}};
+  vm.runInNewContext(fs.readFileSync('assets/consensus.js','utf8'),missingCtx);
+  const missingRoot=new Element('section');
+  await missingCtx.window.OchaPConsensus.mount(missingRoot,date);
+  assert.match(missingRoot.text,/一致なし 1R戸田 1R/);
+  assert.match(missingRoot.text,/原稿待ち 1R江戸川 1R/);
+  assert.match(missingRoot.text,/未集計 1R江戸川 2R/);
+  assert.match(missingRoot.text,/全場・比較データ未収録） 1R/);
+  assert.match(missingRoot.text,/一致レース1R/);
+  missingRoot.find(node=>node.tag==='button'&&node.textContent==='3連単').onclick();
+  assert.match(missingRoot.text,/一致レース1R/);
+  const venueSelect=missingRoot.find(node=>node.tag==='select');
+  venueSelect.value='江戸川';
+  venueSelect.onchange();
+  assert.match(missingRoot.text,/一致レースの集計を確認中です/);
+  assert.doesNotMatch(missingRoot.text,/該当する一致レースはありません/);
+  assert.doesNotMatch(missingRoot.text,/一致なし 1R戸田/);
+  console.log('PASS: No.08-B isolated DOM status, absent rows, bet and venue switching (9 assertions)');
 }
 testRefresh().catch(error=>{console.error(error);process.exitCode=1;});
 
@@ -156,4 +182,31 @@ console.log('PASS: reader-only followup comparison with mismatched inputs and ab
     assert.equal(read(bad),null);
   }
   console.log('PASS: reader official list proof, race identity, digest, settlement and refund guard');
+}
+
+// No.08-B: missing raw evidence must not become a true zero intersection.
+{
+  const {comparisonStatus,normalizePublishedData}=ctx.window.OchaPConsensus;
+  const a={categories:{main:['1-2-3'],reverse:[],navi:[]}};
+  const b={categories:{main:['2-1-3'],reverse:[],navi:[]}};
+  const base={race_id:'v2-r1',exacta:[],trifecta:[],reporters:{ocha:a,gemi:b}};
+  assert.equal(comparisonStatus(base,2),'none');
+  assert.equal(comparisonStatus(base,3),'none');
+  assert.equal(comparisonStatus({...base,reporters:{ocha:a}},2),'waiting');
+  assert.equal(comparisonStatus({...base,reporters:{gemi:b}},3),'waiting');
+  assert.equal(comparisonStatus({...base,reporters:{}},3),'uncompiled');
+  assert.equal(comparisonStatus({...base,trifecta:undefined},3),'uncompiled');
+  const partial={...base,reporters:{ocha:a,gemi:{categories:{main:['2-1-3']}}}};
+  assert.equal(comparisonStatus(partial,2),'none');
+  assert.equal(comparisonStatus(partial,3),'waiting');
+  assert.equal(comparisonStatus({...base,reporters:{ocha:a,gemi:{'2':['2-2']}}},2),'waiting');
+  assert.equal(comparisonStatus({...base,reporters:{ocha:{'2':['1-2']},gemi:{'2':['2-1']}}},2),'none');
+  assert.equal(comparisonStatus({...base,exacta:['1-2'],reporters:{}},2),'common');
+  const raw={...base,reporters:{ocha:a}};
+  const snapshot=JSON.stringify(raw);
+  const normalized=normalizePublishedData({schema_extension:'ochap.bc.consensus.followup.v1',date:'2026-12-06',races:[raw]});
+  assert.equal(comparisonStatus(raw,3),'waiting');
+  assert.equal(normalized.races[0].reporters.gemi['3'].length,0);
+  assert.equal(JSON.stringify(raw),snapshot);
+  console.log('PASS: No.08-B comparison states and original preservation (14 assertions)');
 }
