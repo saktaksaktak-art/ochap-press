@@ -173,12 +173,22 @@
     if(reporters)wrap.append(element('span',reporters));
     if(old)old.replaceWith(wrap);else host.append(wrap);
   }
+  // Legacy archived headers carry a human-readable JST closing time, not data-deadline.
+  // Never overwrite an existing attribute, and never infer a missing/ambiguous time.
+  function readHeaderDeadline(article,date){
+    if(article.hasAttribute('data-deadline'))return article.dataset.deadline;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>=jstDay(new Date()))return undefined;
+    const head=article.querySelector(':scope > .race-head');
+    const matches=[...(head?.textContent||'').matchAll(/(?:^|[\s｜|])締切(?:予定)?\s+([01]\d|2[0-3]):([0-5]\d)(?![\d:])/g)];
+    if(matches.length!==1)return undefined;
+    return date+'T'+matches[0][1]+':'+matches[0][2]+':00+09:00';
+  }
   function refreshResultHeaders(){
     if(!headerState||headerState.date!==window.__OCHAP_SELECTED_DATE__)return;
     for(const article of document.querySelectorAll('article[id]')){
       const heading=article.querySelector(':scope > .race-head h2');
       const title=heading?.textContent.match(/^(.+?)\s+(\d+)R/);
-      if(title)decorateResult(article.querySelector(':scope > .race-head'),article.id,article.dataset.deadline,title[1].replace(/^注目\s*/,''));
+      if(title)decorateResult(article.querySelector(':scope > .race-head'),article.id,readHeaderDeadline(article,headerState.date),title[1].replace(/^注目\s*/,''));
     }
     for(const card of document.querySelectorAll('.special-card[data-race-id]')){
       const pick=headerState.picks?.get(card.dataset.raceId);

@@ -427,3 +427,19 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     missing.close()
     print("PASS: unavailable edition notice, latest fallback, refresh, valid archive, malformed query, default edition and 320px width")
 
+
+    # The old 11/01 edition has no data-deadline attributes; read its printed JST times.
+    legacy=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,timezone_id="Asia/Tokyo")
+    legacy.goto(url+"2026-11-01")
+    expect(legacy.locator('main > article[id^="v"]')).to_have_count(168, timeout=15000)
+    rows=json.loads((ROOT/"data/public-results/2026-11-01.json").read_text())["races"]
+    official=[r for r in rows if r.get("official_confirmed") is True]
+    assert len(official)==42
+    expect(legacy.locator("article[id][data-deadline]")).to_have_count(0)
+    expect(legacy.locator("article[id] > .race-head > .ochap-header-result").filter(has_text="確定 3連単")).to_have_count(len(official))
+    for row in official:
+        result=legacy.locator(f"#v{row['venue_code']}-r{row['race_no']} > .race-head > .ochap-header-result")
+        expect(result).to_contain_text("確定 3連単")
+        expect(result).to_contain_text(f"{row['trifecta_payout_yen']:,}円")
+    legacy.close()
+    print("PASS: 11/01 legacy header deadline and 42 official result headers; no archive mutation")
