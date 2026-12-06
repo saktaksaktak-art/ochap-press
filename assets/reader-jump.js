@@ -190,8 +190,12 @@
   for(const el of [venue,race]){
     el.addEventListener('input',e=>{
       if(restoring)return;
-      if(e.isTrusted){explicit=true;clearHash()}
-      const a=exact();if(a)store(a);
+      const a=exact(), linked=byId.get(location.hash.slice(1));
+      if(e.isTrusted||linked&&(venue.value!==linked.dataset.venue||
+          race.value!=='all'&&race.value!==linked.dataset.race)){
+        explicit=true;clearHash();
+      }
+      if(a)store(a);
     });
   }
   document.addEventListener('click',e=>{
@@ -216,6 +220,21 @@
   },{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveCurrent()});
   window.addEventListener('pagehide',saveCurrent);
+  // A user-entered hash on an already open document is explicit navigation.
+  window.addEventListener('hashchange',()=>{
+    explicit=true;
+    const target=byId.get(location.hash.slice(1));
+    if(!valid(target)||!forecast())return;
+    restoring=true;
+    try{
+      venue.value=target.dataset.venue;race.value=target.dataset.race;
+      const q=document.getElementById('query');if(q)q.value='';
+      race.dispatchEvent(new Event('input',{bubbles:true}));
+      document.getElementById('cardsBtn')?.click();
+      if(shown(target))target.scrollIntoView({block:'start',behavior:'instant'});
+    }finally{restoring=false}
+    store(target);
+  });
   // URL date selects the edition; never apply a saved state from a different issue.
   // A supplied hash, non-forecast view or history navigation is authoritative.
   if(historyReturn||initial.hash||initial.searchParams.get('view')&&initial.searchParams.get('view')!=='forecast'

@@ -51,7 +51,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
         p.goto(base+"?date=2026-12-05")
         expect(p.locator("#ochap-issue-date")).to_have_value("2026-12-05")
         expect(p.locator("#venue")).to_have_value("all")
-        p.evaluate("(key)=>localStorage.setItem(key,'{broken')",KEY)
+        p.add_init_script("localStorage.setItem('ochap.reader.last-race.v1','{broken')")
         p.reload()
         expect(p.locator("#venue")).to_have_value("all")
         assert not errors, errors
