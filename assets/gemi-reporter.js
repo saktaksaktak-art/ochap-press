@@ -84,7 +84,7 @@
     const mappedReason = mapped && typeof mapped === 'object' && Object.prototype.hasOwnProperty.call(mapped, combo) && typeof mapped[combo] === 'string' ? mapped[combo] : '';
     const item = exact.length === 1 ? exact[0] : null;
     return {
-      rank: item && Number.isInteger(item.rank) && item.rank > 0 ? item.rank : index + 1,
+      rank: item && Number.isInteger(item.rank) && item.rank > 0 ? item.rank : (typeof legacy === 'string' || mappedReason ? index + 1 : null),
       reason: (item && typeof item.reason === 'string' ? item.reason : '') || mappedReason ||
         (typeof legacy === 'string' ? legacy : '')
     };
@@ -95,9 +95,9 @@
     if (!Array.isArray(items) || !items.length) return renderComboList(items);
     return items.map((combo, index) => {
       const {rank, reason} = mainTicketReason(rec, combo, index);
-      const rankHtml = '<small class="ticket-rank">'+rank+'位</small>';
+      const rankHtml = rank != null ? '<small class="ticket-rank">'+rank+'位</small>' : '';
       const reasonHtml = reason ? '<small class="ticket-reason" style="display:block;white-space:normal;overflow-wrap:anywhere;font-weight:400">'+esc(reason)+'</small>' : '';
-      return renderCombo(combo).replace('<div class="combo">', '<div class="combo" data-ticket="'+esc(combo)+'">'+rankHtml).replace('</div>', reasonHtml+'</div>');
+      return renderCombo(combo).replace('<div class="combo">', () => '<div class="combo" data-ticket="'+esc(combo)+'">'+rankHtml).replace('</div>', () => reasonHtml+'</div>');
     }).join('');
   }
 
@@ -493,7 +493,7 @@
       <div class="ochap-gemi-quickrow">
         <span><b>✦ Gemi兄 印</b>：<b>◎</b> ${boatBadge(marks.main)}　<b>○</b> ${boatBadge(marks.second)}　<b>▲</b> ${boatBadge(marks.third)}　<b>△</b> ${boatBadge(marks.fourth)}</span>
         <span><b>決まり手</b>：${boatBadge(marks.main)} <b>${esc(rec.predicted_method || '—')}</b></span>
-        <span><b>本線${Array.isArray(bets.main) ? bets.main.length : 0}点</b>：${renderComboList(bets.main)}</span>
+        <span><b>本線${Array.isArray(bets.main) ? bets.main.length+'点' : ''}</b>：${renderComboList(bets.main)}</span>
         <span><b>逆張り</b>：${revSummary.axis ? formatAxisInline(revSummary.axis) : renderComboList(bets.reverse)}</span>
         <span><b>舟券ナビ</b>：${naviDetails.status === 'recommended' ? (naviDetails.axis ? formatAxisInline(naviDetails.axis) : renderComboList(bets.navi)) : '<span class="note">'+(naviDetails.status === 'not_recommended' || naviDetails.status === 'skipped' ? '見送り' : '未登録')+'</span>'}</span>
       </div>
@@ -735,7 +735,7 @@
     const ticketsHtml = bets.length
       ? `<div class="tickets">${bets.map((combo, idx) => {
           const {rank, reason} = mainTicketReason(rec, combo, idx);
-          return renderDigestTicket(combo, rank, reason, showRank);
+          return renderDigestTicket(combo, rank ?? idx + 1, reason, showRank && (rank != null || rowInfo.supportsRankOrder));
         }).join('')}</div>`
       : '<span class="note">未登録</span>';
     const markHtml = marks.main ? `◎${bnumSpan(marks.main)}` : '—';
