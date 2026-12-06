@@ -101,7 +101,7 @@
     const key=group==="nav"?"navi":group;
     const forecasts=Object.fromEntries(rows.map(r=>["v"+r.venue_code+"-r"+r.race_no,r.reporters]));
     const s=window.OchaPHitReporters.score(rows,forecasts,reporter,key);
-    const finance=s.financeN>0&&!s.missingPayout;
+    const finance=s.financeN>0&&!s.missingPayout&&!s.refundUnknown;
     return {...s,win:s.head,winN:s.headN,exacta:s.two,stake:s.totalStake,
       gross:finance?s.payout:null,profit:finance?s.profit:null,roi:finance?s.roi:null,
       hits:s.hits.map(record=>({record,hit:true}))};
@@ -185,7 +185,7 @@
         ]);
       }
     }
-    categories.append(table(["記者","予想区分","対象",live?"◎1着":"1着","2連単","3連単","投資","払戻","収支","回収率"],categoryRows,"by-group"));
+    categories.append(table(["記者","予想区分","対象",live?"◎1着":"買い目1着捕捉","2連単","3連単","投資","払戻","収支","回収率"],categoryRows,"by-group"));
     categories.append(make("p","ochap-score-note",
       "各買い目100円。全区分は本線・逆張り・舟券ナビを合算し、区分間で重なる買い目もそれぞれ1枚として計算。対象のない記者は未集計。"));
     area.append(categories);
@@ -194,11 +194,11 @@
       area.append(make("p","ochap-score-empty",name+"記者：集計対象のレースがありません。0%ではなく未集計です。"));
       }else{
         area.append(make("p","ochap-score-note",
-          name+"：◎1着 "+x.win+"/"+(x.winN??x.n)+"（"+pct(x.win,x.winN??x.n)+"）／2連単 "+x.exacta+"/"+x.n+"（"+pct(x.exacta,x.n)+"）／3連単 "+x.three+"/"+x.n+"（"+pct(x.three,x.n)+"）"));
+          name+(live?"：◎1着 ":"：買い目1着捕捉 ")+x.win+"/"+(x.winN??x.n)+"（"+pct(x.win,x.winN??x.n)+"）／2連単 "+x.exacta+"/"+x.n+"（"+pct(x.exacta,x.n)+"）／3連単 "+x.three+"/"+x.n+"（"+pct(x.three,x.n)+"）"));
         area.append(make("p","ochap-score-note",
           "100円平買い：投資 "+yen(x.stake)+"／払戻 "+yen(x.gross)+
           "／収支 "+yen(x.profit)+"／回収率 "+(x.roi===null?"—":x.roi.toFixed(1)+"%")+
-          (x.missingPayout?"（的中払戻の確認待ち "+x.missingPayout+"R）":
+          (x.missingPayout||x.refundUnknown?"（確認待ち：的中払戻 "+(x.missingPayout||0)+"R／返還 "+(x.refundUnknown||0)+"R）":
             "（返還 "+yen(x.refund)+"を払戻に含む"+(x.refundUnknown?"、返還未確認 "+x.refundUnknown+"R":"")+"）")));
       }
     }
@@ -208,7 +208,7 @@
     if(paired.length){
       const p=score(paired,"ocha",ui.group),q=score(paired,"gemi",ui.group);
       area.append(make("h4","","両記者・同じレースの直接対決（"+paired.length+"R）"));
-      area.append(table(["記者","◎1着","2連単","3連単","平買い収支","回収率"],
+      area.append(table(["記者","買い目1着捕捉","2連単","3連単","平買い収支","回収率"],
         [["お茶P",pct(p.win,p.n),pct(p.exacta,p.n),pct(p.three,p.n),yen(p.profit),p.roi===null?"—":p.roi.toFixed(1)+"%"],
          ["Gemi兄",pct(q.win,q.n),pct(q.exacta,q.n),pct(q.three,q.n),yen(q.profit),q.roi===null?"—":q.roi.toFixed(1)+"%"]]));
     } else if(!live) {
