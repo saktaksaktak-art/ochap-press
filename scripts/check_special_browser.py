@@ -314,3 +314,43 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     live.close()
     print("PASS: closing-soon deadline ordering, special labels, 320px width, navigation, tab visibility, expiry and archive exclusion")
 
+    # Existing race links are still the same navigation, now annotated per actual venue.
+    import json
+    navpage=browser.new_page(viewport={"width":320,"height":844},is_mobile=True,has_touch=True,timezone_id="Asia/Tokyo")
+    navpage.goto(url+"2026-11-16")
+    nav=navpage.locator(".race-links")
+    links=nav.locator("a[data-jump-race]")
+    expect(links).to_have_count(12)
+    expect(links.locator(".ochap-race-status-text")).to_have_count(12)
+    caption=nav.locator("#ochap-race-status-caption")
+    expect(caption).to_contain_text("全国表示中・番号の移動先")
+    venue=navpage.locator("#venue")
+    archive=json.loads((ROOT/"data/public-results/2026-11-16.json").read_text())
+    venue_rows=[r for r in archive["races"] if r["venue_code"]==18]
+    assert venue_rows
+    venue.select_option("18")
+    expect(caption).to_have_text("徳山｜レース状況")
+    for row in venue_rows:
+        status=links.filter(has=navpage.locator(".ochap-race-status-number",has_text=re.compile(rf"^{row['race_no']}R(?: |$)")))
+        expect(status).to_have_count(1)
+        allowed=["確定","的中"] if row["official_confirmed"] else ["速報","速報的中"]
+        expect(status.locator(".ochap-race-status-text")).to_have_text(re.compile("^("+"|".join(allowed)+")$"))
+    expect(navpage.locator("#cards .special-badges")).to_have_count(12)
+    tagged=navpage.locator("#cards > article:has(.special-badges)").first
+    code=tagged.get_attribute("data-venue")
+    race=tagged.get_attribute("data-race")
+    venue.select_option(code)
+    taggedlink=nav.locator(f'a[data-jump-race="{race}"]')
+    expect(taggedlink).to_have_attribute("aria-label",re.compile("スーパー鉄板|鉄板|特選"))
+    taggedlink.click()
+    expect(tagged).to_be_visible()
+    assert navpage.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    navpage.get_by_role("button",name="特選レース",exact=True).click()
+    expect(caption).not_to_be_visible()
+    navpage.get_by_role("button",name="予想",exact=True).click()
+    expect(caption).to_be_visible()
+    navpage.locator("#reset").click()
+    expect(caption).to_contain_text("全国表示中・番号の移動先")
+    navpage.close()
+    print("PASS: race-number result and special marks, venue selection, navigation, 320px width and tab scope")
+
