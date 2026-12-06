@@ -1005,6 +1005,11 @@
       if(!validResume(resumeValue))return;
       const {date,id}=resumeValue;
       if(date!==issueDate){
+        // The restored race must not be hidden by a previously selected result filter.
+        try{
+          const key='ochap.reader.settlement.v1',settings=JSON.parse(localStorage.getItem(key)||'null');
+          if(settings&&typeof settings==='object'&&settings.filter!=='all')localStorage.setItem(key,JSON.stringify({...settings,filter:'all'}));
+        }catch(_){}
         const url=new URL(location.href);
         url.searchParams.set('date',date);url.searchParams.delete('view');url.hash=id;
         location.href=url.href;return;
