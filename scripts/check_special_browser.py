@@ -355,3 +355,46 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     navpage.close()
     print("PASS: race-number result and special marks, venue selection, navigation, 320px width and tab scope")
 
+    # The copy menu must work even with closed editorial folds and the other reporter active.
+    copy_page=browser.new_page(viewport={"width":320,"height":844},is_mobile=True,has_touch=True,timezone_id="Asia/Tokyo")
+    copy_page.add_init_script("""Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText:async text=>{window.__copiedForecast=text}
+    }});""")
+    copy_page.goto(url+"2026-11-16")
+    race=copy_page.locator("#v18-r1")
+    expect(race).to_be_visible()
+    expect(race.locator(".ochap-gemi-pane .picks")).to_be_attached()
+    menu=race.locator(".ochap-copy-menu")
+    expect(menu).to_have_count(1)
+    before=race.locator(".copy details[data-rich-key$=':notes']").get_attribute("open")
+    menu.locator("summary").click()
+    o=menu.get_by_role("button",name="お茶Pをコピー",exact=True)
+    g=menu.get_by_role("button",name="Gemi兄をコピー",exact=True)
+    both=menu.get_by_role("button",name="両記者をコピー",exact=True)
+    expect(o).to_be_enabled()
+    expect(g).to_be_enabled()
+    expect(both).to_be_enabled()
+    o.click()
+    expect(menu.locator("[role=status]")).to_have_text("コピーしました")
+    otext=copy_page.evaluate("window.__copiedForecast")
+    assert "2026-11-16" in otext and "徳山 1R" in otext and "【お茶P記者】" in otext
+    assert "【Gemi兄記者】" not in otext and "本線" in otext and "逆張り" in otext and "舟券ナビ" in otext
+    assert "全6艇の比較" in otext and "逃げ成立" in otext
+    assert "詳細を読み込み中" not in otext and "出走表・コース成績" not in otext
+    assert race.locator(".copy details[data-rich-key$=':notes']").get_attribute("open")==before
+    g.click()
+    gtext=copy_page.evaluate("window.__copiedForecast")
+    assert "【Gemi兄記者】" in gtext and "【お茶P記者】" not in gtext and "本線" in gtext
+    assert "逃げ成立" in gtext and "ST詳細" in gtext and "解説未登録" not in gtext
+    both.click()
+    combined=copy_page.evaluate("window.__copiedForecast")
+    assert combined==otext+"\n\n"+"【Gemi兄記者】"+gtext.split("【Gemi兄記者】",1)[1]
+    assert race.get_attribute("data-ochap-reporter-active") in (None,"ocha")
+    race.locator(".ochap-report-tabs button").nth(1).click()
+    expect(race).to_have_attribute("data-ochap-reporter-active","gemi")
+    o.click()
+    assert copy_page.evaluate("window.__copiedForecast")==otext
+    assert copy_page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    copy_page.close()
+    print("PASS: reporter-specific and combined copy, original editorial folds, attribution, unchanged tab, 320px width")
+
