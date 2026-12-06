@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse,json,re
 from datetime import datetime
 from pathlib import Path
+from popularity_enrichment import FIELDS as POPULARITY_FIELDS, official_url
 
 SOURCE_RE=re.compile(r'^https://www\.boatrace\.jp/owpc/pc/race/raceresult\?')
 API_RE=re.compile(r'^https://boatraceopenapi\.github\.io/api/v1/\d{4}/\d{8}\.json$')
@@ -13,7 +14,27 @@ DATE_RE=re.compile(r'^\d{4}-\d{2}-\d{2}$')
 CORE=('venue_code','race_no','order','method','trifecta_payout_yen')
 OPTIONAL_SETTLEMENT=('exacta_payout_yen','refund_boats')
 OPTIONAL_RESULT_DETAIL=('api_result',)
-RESULT_FIELDS=CORE+OPTIONAL_SETTLEMENT+OPTIONAL_RESULT_DETAIL
+BASE_RESULT_FIELDS=CORE+OPTIONAL_SETTLEMENT+OPTIONAL_RESULT_DETAIL
+RESULT_FIELDS=BASE_RESULT_FIELDS+POPULARITY_FIELDS
+
+def same_settlement(a,b):
+    return all(a.get(k)==b.get(k) for k in ('order','trifecta_payout_yen','exacta_payout_yen'))
+
+def with_popularity(row,other):
+    if not same_settlement(row,other) or not all(k in other for k in POPULARITY_FIELDS):return row
+    if all(k in row for k in POPULARITY_FIELDS) and datetime.fromisoformat(row['popularity_observed_at_jst'])>=datetime.fromisoformat(other['popularity_observed_at_jst']):return row
+    return {**row,**{k:other[k] for k in POPULARITY_FIELDS}}
+
+def check_popularity(row,day):
+    if not any(k in row for k in POPULARITY_FIELDS):return
+    if not all(k in row for k in POPULARITY_FIELDS) or row['popularity_source_ref']!=official_url(day,row) or 'exacta_payout_yen' not in row:
+        raise ValueError('Invalid popularity source or settlement')
+    for key,maximum in [('trifecta_popularity',120),('exacta_popularity',30)]:
+        value=row[key]
+        if value is not None and (type(value)!=int or not 1<=value<=maximum):raise ValueError('Invalid payout popularity')
+    t=datetime.fromisoformat(row['popularity_observed_at_jst'])
+    if t.tzinfo is None:raise ValueError('Popularity observation missing zone')
+
 
 def check_api_snapshot(r, day):
     if 'api_result' not in r:
@@ -75,6 +96,7 @@ def checked(payload):
         else:
             raise ValueError('Unknown official confirmation state')
         check_api_snapshot(r, day)
+        check_popularity(r,day)
         key=(venue,no)
         if key in rows:raise ValueError('Duplicate race key')
         rows[key]=r
@@ -95,23 +117,28 @@ def merge(current, proposed):
         if old['official_confirmed'] is True:
             if new['official_confirmed'] is True and any(old.get(x)!=new.get(x) for x in CORE):
                 raise ValueError('Conflicting confirmed race result: '+str(key))
+            enriched=with_popularity(old,new)
+            if enriched!=old:joined[key]=enriched;changes+=1
             continue  # official legacy evidence is never downgraded by new API
         if new['official_confirmed'] is True:
-            joined[key]=new;changes+=1
+            joined[key]=with_popularity(new,old);changes+=1
             continue
         if old['order']==new['order']:
             new={**{field:old[field] for field in OPTIONAL_SETTLEMENT if field in old},**new}
         # A legacy caller with no snapshot must not erase a matching saved snapshot.
-        if 'api_result' not in new and all(old.get(x)==new.get(x) for x in CORE+OPTIONAL_SETTLEMENT):
-            continue
-        if all(old.get(x)==new.get(x) for x in RESULT_FIELDS):
+        if ('api_result' not in new and all(old.get(x)==new.get(x) for x in CORE+OPTIONAL_SETTLEMENT)) or all(old.get(x)==new.get(x) for x in BASE_RESULT_FIELDS):
+            enriched=with_popularity(old,new)
+            if enriched!=old:joined[key]=enriched;changes+=1
             continue  # unchanged content should not trigger extra Git commits
         old_at=datetime.fromisoformat(old['source_observed_at_jst'])
         new_at=datetime.fromisoformat(new['source_observed_at_jst'])
         if new_at>old_at:
-            joined[key]=new;changes+=1
+            joined[key]=with_popularity(new,old);changes+=1
         elif new_at==old_at:
             raise ValueError('Inconsistent API correction timestamps: '+str(key))
+        else:
+            enriched=with_popularity(old,new)
+            if enriched!=old:joined[key]=enriched;changes+=1
     if not changes:return current
     out=dict(proposed)
     out['races']=[joined[k] for k in sorted(joined)]
