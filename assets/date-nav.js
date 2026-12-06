@@ -44,7 +44,7 @@
   document.head.append(viewModeScript);
   window.addEventListener('load', () => {
     const settlement=document.createElement('script');
-    settlement.src='./assets/forecast-settlement.js?v=20261121-inline3';
+    settlement.src='./assets/forecast-settlement.js?v=20261206-official-list';
     document.body.append(settlement);
   }, {once:true});
   const heatmap = document.createElement('a');
