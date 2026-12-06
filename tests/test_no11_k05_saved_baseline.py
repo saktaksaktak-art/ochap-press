@@ -21,8 +21,8 @@ class SavedBaselineTests(unittest.TestCase):
             self.doc["archives"][str(d)]={"filename":f,"source":"official_results","sha256":prep.digest(raw)}
         for g,cl in (("sg","SGa"),("g1","G1b")):
             key=f"2026-{g}";f=key+".html"
-            raw=(f'<tr><td class="is-p10-0 {cl}"></td><td class="td_date">07/01-07/02</td><img src="text_place1_01.png"></tr>' if g=="sg" else
-                 f'<tr><td class="is-p10-0 {cl}"></td><td class="td_date">07/03-07/04</td><img src="text_place1_01.png"></tr>').encode()
+            raw=(f'<tr><td class="is-p10-0 is-{cl}"></td><td class="td_date">07/01-07/02</td><img src="text_place1_01.png"></tr>' if g=="sg" else
+                 f'<tr><td class="is-p10-0 is-{cl}"></td><td class="td_date">07/03-07/04</td><img src="text_place1_01.png"></tr>').encode()
             (self.root/f).write_bytes(raw)
             self.doc["schedules"][key]={"filename":f,"source":"official_grade_schedule","sha256":prep.digest(raw)}
     def call(self,expected=None):
