@@ -35,7 +35,7 @@
   // One initialization per document even if old archives and the entry page
   // both include the reporter script.
   window.__OCHAP_GEMI_REPORTER_INITIALIZED__ = true;
-  window.__OCHAP_GEMI_REPORTER_VERSION__ = '1.2.11-html-output-hardened';
+  window.__OCHAP_GEMI_REPORTER_VERSION__ = '1.2.12-no11-editorial-detail';
 
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
@@ -75,8 +75,61 @@
     return items.map(renderCombo).join('');
   }
 
+  // Bind reasons to the same reporter's explicit ticket; legacy string arrays are positional.
+  function mainTicketReason(rec, combo, index) {
+    const reasons = Array.isArray(rec.main_rank_reasons) ? rec.main_rank_reasons : [];
+    const exact = reasons.filter(r => r && typeof r === 'object' && String(r.ticket) === String(combo));
+    const legacy = reasons[index];
+    const mapped = rec.main_rank_reasons_by_ticket;
+    const mappedReason = mapped && typeof mapped === 'object' && Object.prototype.hasOwnProperty.call(mapped, combo) && typeof mapped[combo] === 'string' ? mapped[combo] : '';
+    const item = exact.length === 1 ? exact[0] : null;
+    return {
+      rank: item && Number.isInteger(item.rank) && item.rank > 0 ? item.rank : (typeof legacy === 'string' || mappedReason ? index + 1 : null),
+      reason: (item && typeof item.reason === 'string' ? item.reason : '') || mappedReason ||
+        (typeof legacy === 'string' ? legacy : '')
+    };
+  }
+
+  function renderRankedMain(rec) {
+    const items = rec.bets?.main;
+    if (!Array.isArray(items) || !items.length) return renderComboList(items);
+    return items.map((combo, index) => {
+      const {rank, reason} = mainTicketReason(rec, combo, index);
+      const rankHtml = rank != null ? '<small class="ticket-rank">'+rank+'位</small>' : '';
+      const reasonHtml = reason ? '<small class="ticket-reason" style="display:block;white-space:normal;overflow-wrap:anywhere;font-weight:400">'+esc(reason)+'</small>' : '';
+      return renderCombo(combo).replace('<div class="combo">', () => '<div class="combo" data-ticket="'+esc(combo)+'">'+rankHtml).replace('</div>', () => reasonHtml+'</div>');
+    }).join('');
+  }
+
+  function editorialBranch(raw) {
+    return {
+      ...raw,
+      winner: raw.winner ?? raw.paused_winner_reference ?? null,
+      method: raw.method || '',
+      order_2nd: raw.order_2nd ?? raw.order2 ?? [],
+      order_3rd: raw.order_3rd ?? raw.order3 ?? []
+    };
+  }
+  function branchMethod(branch) {
+    return branch.winner && branch.method
+      ? boatBadge(branch.winner)+' '+esc(branch.method)
+      : '<span class="note">未登録</span>';
+  }
+  function completeTurnBranch(branch, entryOrder, slitCourses) {
+    const valid = n => /^[1-6]$/.test(String(n));
+    const order = [branch.winner, ...(Array.isArray(branch.order_2nd)?branch.order_2nd:[]), ...(Array.isArray(branch.order_3rd)?branch.order_3rd:[])];
+    return Boolean(branch.method && valid(branch.winner) &&
+      Array.isArray(branch.order_2nd) && branch.order_2nd.length &&
+      Array.isArray(branch.order_3rd) && branch.order_3rd.length &&
+      order.every(valid) && new Set(order.map(Number)).size === 6 &&
+      Array.isArray(entryOrder) && entryOrder.length === 6 && entryOrder.every(valid) && new Set(entryOrder.map(Number)).size === 6 &&
+      Array.isArray(slitCourses) && slitCourses.length === 6 &&
+      slitCourses.every(s=>valid(s.boat) && Number.isFinite(parseFloat(s.c_st ?? s.off_st))) &&
+      new Set(slitCourses.map(s=>Number(s.boat))).size === 6);
+  }
+
   function renderRankChain(arr) {
-    if (!Array.isArray(arr) || !arr.length) return '—';
+    if (!Array.isArray(arr) || !arr.length) return '未登録';
     return arr.map(b => boatBadge(b)).join(' › ');
   }
 
@@ -440,9 +493,9 @@
       <div class="ochap-gemi-quickrow">
         <span><b>✦ Gemi兄 印</b>：<b>◎</b> ${boatBadge(marks.main)}　<b>○</b> ${boatBadge(marks.second)}　<b>▲</b> ${boatBadge(marks.third)}　<b>△</b> ${boatBadge(marks.fourth)}</span>
         <span><b>決まり手</b>：${boatBadge(marks.main)} <b>${esc(rec.predicted_method || '—')}</b></span>
-        <span><b>本線${Array.isArray(bets.main) ? bets.main.length : 4}点</b>：${renderComboList(bets.main)}</span>
-        <span><b>逆張り</b>：${formatAxisInline(revSummary.axis || (Array.isArray(bets.reverse) && bets.reverse[0] ? bets.reverse[0].slice(0,3)+'-流' : ''))}</span>
-        <span><b>舟券ナビ</b>：${naviDetails.status === 'recommended' ? formatAxisInline(naviDetails.axis || (Array.isArray(bets.navi) && bets.navi[0] ? bets.navi[0].slice(0,3)+'-流' : '')) : '<span class="note">見送り</span>'}</span>
+        <span><b>本線${Array.isArray(bets.main) ? bets.main.length+'点' : ''}</b>：${renderComboList(bets.main)}</span>
+        <span><b>逆張り</b>：${revSummary.axis ? formatAxisInline(revSummary.axis) : renderComboList(bets.reverse)}</span>
+        <span><b>舟券ナビ</b>：${naviDetails.status === 'recommended' ? (naviDetails.axis ? formatAxisInline(naviDetails.axis) : renderComboList(bets.navi)) : '<span class="note">'+(naviDetails.status === 'not_recommended' || naviDetails.status === 'skipped' ? '見送り' : '未登録')+'</span>'}</span>
       </div>
     </div>`;
   }
@@ -467,34 +520,17 @@
     const scenario = rec.scenarios || {};
     const diag = rec.diagrams || {};
     const slitCourses = diag.slit_courses || [];
-    const rawEsc = diag.escape_branch || {};
-    const rawCol = diag.collapse_branch || {};
-    const revFirstHead = (Array.isArray(bets.reverse) && bets.reverse[0]) ? Number(String(bets.reverse[0]).split('-')[0]) : 0;
-    const escWinner = rawEsc.winner || rawEsc.paused_winner_reference || 1;
-    const colWinner = rawCol.winner || rawCol.paused_winner_reference || revFirstHead || (Number(marks.main) !== 1 ? Number(marks.main) : (Number(marks.second) || 3));
-    const escBranch = {
-      ...rawEsc,
-      winner: escWinner,
-      method: rawEsc.method || '逃げ',
-      order_2nd: rawEsc.order_2nd || rawEsc.order2 || [2,3,4,5,6],
-      order_3rd: rawEsc.order_3rd || rawEsc.order3 || [3,2,4,5,6]
-    };
-    const colBranch = {
-      ...rawCol,
-      winner: colWinner,
-      method: rawCol.method || (rec.predicted_method && rec.predicted_method !== '逃げ' ? rec.predicted_method : 'まくり差し'),
-      order_2nd: rawCol.order_2nd || rawCol.order2 || [1,2,4,5,6],
-      order_3rd: rawCol.order_3rd || rawCol.order3 || [2,1,4,5,6]
-    };
-    const entryOrder = diag.entry_order || [1, 2, 3, 4, 5, 6];
+    const escBranch = editorialBranch(diag.escape_branch || {});
+    const colBranch = editorialBranch(diag.collapse_branch || {});
+    const entryOrder = diag.entry_order;
 
     const pause1MTurnDiagrams = Boolean(
       (issueDate && issueDate >= '2026-11-09') ||
       diag.pause_1m_turn_svg === true
     );
     const slitSvg = buildGemiSlitSvg(raceTitle, slitCourses);
-    const escSvg = pause1MTurnDiagrams ? '' : buildGemi1MSvg(raceTitle, '①逃げ成立', escBranch, entryOrder, slitCourses, article);
-    const colSvg = pause1MTurnDiagrams ? '' : buildGemi1MSvg(raceTitle, '①逃げ崩壊', colBranch, entryOrder, slitCourses, article);
+    const escSvg = pause1MTurnDiagrams || !completeTurnBranch(escBranch, entryOrder, slitCourses) ? '' : buildGemi1MSvg(raceTitle, '①逃げ成立', escBranch, entryOrder, slitCourses, article);
+    const colSvg = pause1MTurnDiagrams || !completeTurnBranch(colBranch, entryOrder, slitCourses) ? '' : buildGemi1MSvg(raceTitle, '①逃げ崩壊', colBranch, entryOrder, slitCourses, article);
 
     const slitTableRows = slitCourses.map(r => `
       <tr>
@@ -508,25 +544,17 @@
       </tr>`).join('');
 
     const rawRevSummary = diag.reverse_summary || {};
-    const revSummary = {
-      axis: rawRevSummary.axis || (Array.isArray(bets.reverse) && bets.reverse[0] ? String(bets.reverse[0]).slice(0, 3) + '-流' : ''),
-      head: rawRevSummary.head || colBranch.winner || revFirstHead || null,
-      method: rawRevSummary.method || colBranch.method || ''
-    };
+    const revSummary = {axis: rawRevSummary.axis || '', head: rawRevSummary.head ?? null, method: rawRevSummary.method || ''};
     const revAxisHtml = revSummary.axis
       ? `<div class="combo">${formatAxisInline(revSummary.axis)}</div>`
       : '';
 
     const naviDetails = rec.navi_details || {};
     const rawNaviSummary = diag.navi_summary || {};
-    const naviHead = rawNaviSummary.head || (naviDetails.axis ? Number(String(naviDetails.axis).split('-')[0]) : null);
-    const naviSummary = {
-      head: naviHead,
-      method: rawNaviSummary.method || (naviHead && Number(marks.main) === Number(naviHead) ? (rec.predicted_method || '') : (Number(naviHead) === 1 ? '逃げ' : (colBranch.method || '')))
-    };
+    const naviSummary = {head: rawNaviSummary.head ?? null, method: rawNaviSummary.method || ''};
     const naviAxisHtml = (naviDetails.status === 'recommended' && naviDetails.axis)
       ? `<div class="combo">${formatAxisInline(naviDetails.axis)}</div>`
-      : `<div class="combo"><span class="note">見送り（推奨不成立）</span></div>`;
+      : `<div class="combo"><span class="note">${naviDetails.status === 'not_recommended' || naviDetails.status === 'skipped' ? '見送り（推奨不成立）' : '未登録'}</span></div>`;
 
 
 
@@ -542,15 +570,15 @@
         <h3>${pause1MTurnDiagrams ? '04 展開予想（①逃げ成立／①逃げ崩壊 シナリオ・着順比較）' : '04 展開予想（Gemi兄独自1M旋回図）'}</h3>
         ${pause1MTurnDiagrams ? '' : `<div class="diagram-grid">
           <details class="diagram-branch" open>
-            <summary>①逃げ成立｜予想決まり手：${boatBadge(1)} 逃げ</summary>
+            <summary>①逃げ成立｜予想決まり手：${branchMethod(escBranch)}</summary>
             ${escSvg ? `<figure>${escSvg}</figure>` : ''}
-            <p>${esc(scenario.escape || '')}</p>
+            <p>${esc(scenario.escape || escBranch.caption || '未登録')}</p>
             <p class="diagram-ranks">2着：${renderRankChain(escBranch.order_2nd || escBranch.order2)}<br>3着：${renderRankChain(escBranch.order_3rd || escBranch.order3)}</p>
           </details>
           <details class="diagram-branch" open>
-            <summary>①逃げ崩壊｜予想決まり手：${boatBadge(colBranch.winner)} ${esc(colBranch.method)}</summary>
+            <summary>①逃げ崩壊｜予想決まり手：${branchMethod(colBranch)}</summary>
             ${colSvg ? `<figure>${colSvg}</figure>` : ''}
-            <p>${esc(scenario.collapse || '')}</p>
+            <p>${esc(scenario.collapse || colBranch.caption || '未登録')}</p>
             <p class="diagram-ranks">2着：${renderRankChain(colBranch.order_2nd || colBranch.order2)}<br>3着：${renderRankChain(colBranch.order_3rd || colBranch.order3)}</p>
           </details>
         </div>`}
@@ -558,14 +586,14 @@
         ${rec.first_mark ? `<p>${esc(rec.first_mark)}</p>` : ''}
         <div class="grid">
           <div class="panel">
-            <h3>①逃げ成立｜予想決まり手：${boatBadge(1)} 逃げ</h3>
-            <p>${esc(scenario.escape || escBranch.caption || '')}</p>
+            <h3>①逃げ成立｜予想決まり手：${branchMethod(escBranch)}</h3>
+            <p>${esc(scenario.escape || escBranch.caption || '未登録')}</p>
             <p>2着：${renderRankChain(escBranch.order_2nd || escBranch.order2)}</p>
             <p>3着：${renderRankChain(escBranch.order_3rd || escBranch.order3)}</p>
           </div>
           <div class="panel">
-            <h3>①逃げ崩壊｜予想決まり手：${boatBadge(colBranch.winner)} ${esc(colBranch.method)}</h3>
-            <p>${esc(scenario.collapse || colBranch.caption || '')}</p>
+            <h3>①逃げ崩壊｜予想決まり手：${branchMethod(colBranch)}</h3>
+            <p>${esc(scenario.collapse || colBranch.caption || '未登録')}</p>
             <p>2着：${renderRankChain(colBranch.order_2nd || colBranch.order2)}</p>
             <p>3着：${renderRankChain(colBranch.order_3rd || colBranch.order3)}</p>
           </div>
@@ -577,20 +605,20 @@
         <div class="picks">
           <div class="panel">
             <h3>本線</h3>
-            ${renderComboList(bets.main)}
+            ${renderRankedMain(rec)}
             <p>予想決まり手：${boatBadge(marks.main)} ${esc(rec.predicted_method || '—')}</p>
           </div>
           <div class="panel reverse">
             <h3>逆張り</h3>
             ${revAxisHtml}
             <div style="margin-top:6px;font-size:15px">${renderComboList(bets.reverse)}</div>
-            ${revSummary.head ? `<p>予想決まり手：${boatBadge(revSummary.head)} ${esc(revSummary.method || '')}</p>` : ''}
+            ${revSummary.head && revSummary.method ? `<p>予想決まり手：${boatBadge(revSummary.head)} ${esc(revSummary.method)}</p>` : ''}
           </div>
           <div class="panel nav">
             <h3>舟券ナビ</h3>
             ${naviAxisHtml}
             ${Array.isArray(bets.navi) && bets.navi.length ? `<div style="margin-top:6px;font-size:15px">${renderComboList(bets.navi)}</div>` : ''}
-            ${naviDetails.status === 'recommended' && naviSummary.head ? `<p>予想決まり手：${boatBadge(naviSummary.head)} ${esc(naviSummary.method || '')}</p>` : ''}
+            ${naviDetails.status === 'recommended' && naviSummary.head && naviSummary.method ? `<p>予想決まり手：${boatBadge(naviSummary.head)} ${esc(naviSummary.method)}</p>` : ''}
             <p>${esc(naviDetails.reason || naviDetails.axis_reason || '')}</p>
           </div>
         </div>
@@ -706,11 +734,8 @@
     const showRank = Boolean(rowInfo.supportsRankOrder || reasonsArr.length || Object.keys(reasonsByTicket).length);
     const ticketsHtml = bets.length
       ? `<div class="tickets">${bets.map((combo, idx) => {
-          const rObj = reasonsArr[idx];
-          const reasonText = typeof rObj === 'string'
-            ? rObj
-            : (rObj?.reason || reasonsByTicket[combo] || '');
-          return renderDigestTicket(combo, idx + 1, reasonText, showRank);
+          const {rank, reason} = mainTicketReason(rec, combo, idx);
+          return renderDigestTicket(combo, rank ?? idx + 1, reason, showRank && (rank != null || rowInfo.supportsRankOrder));
         }).join('')}</div>`
       : '<span class="note">未登録</span>';
     const markHtml = marks.main ? `◎${bnumSpan(marks.main)}` : '—';
