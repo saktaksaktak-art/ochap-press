@@ -67,6 +67,8 @@ jobs:
         run: |
           python3 -m pip install --quiet playwright
           python3 scripts/check_special_browser.py
+          node --check assets/reader-jump.js
+          python3 scripts/test_reader_restore_browser.py
 
       - name: Verify table grids and 320px / 390px layout in Chrome
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'

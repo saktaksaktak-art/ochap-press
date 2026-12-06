@@ -16,6 +16,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     browser = pw.chromium.launch(channel="chrome", args=["--no-sandbox"])
     page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                             has_touch=True, device_scale_factor=1, timezone_id="Asia/Tokyo")
+    # Existing independent fresh-entry scenarios must start without a prior race.
+    # The No.05 dedicated regression tests retain real storage across navigations.
+    # Leave all other keys (including favorite venues) and all assertions intact.
+    page.add_init_script("try { localStorage.removeItem('ochap.reader.last-race.v1'); } catch (_) {}")
     page.set_default_timeout(12000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))

@@ -140,3 +140,122 @@
     dialog.showModal();
   }
 })();
+
+
+/* No.05-B: remember only a displayed race; never override explicit navigation. */
+(() => {
+  'use strict';
+  const KEY='ochap.reader.last-race.v1';
+  const date=window.__OCHAP_SELECTED_DATE__;
+  const venue=document.getElementById('venue'), race=document.getElementById('race');
+  const cards=document.getElementById('cards'), tabs=document.getElementById('ochap-public-roles');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!venue||!race||!cards||!tabs)return;
+  const articles=[...cards.querySelectorAll('article[id][data-venue][data-race]')];
+  const byId=new Map(articles.map(a=>[a.id,a]));
+  const option=(select,value)=>[...select.options].some(o=>o.value===value);
+  const valid=a=>!!a&&/^\d{1,2}$/.test(a.dataset.venue)&&/^(?:[1-9]|1[0-2])$/.test(a.dataset.race)
+    &&option(venue,a.dataset.venue)&&option(race,a.dataset.race);
+  const forecast=()=>tabs.querySelector('[aria-pressed=true]')?.dataset.view==='forecast';
+  const shown=a=>valid(a)&&!a.hidden&&a.getClientRects().length>0;
+  const canceled=a=>/^(?:cancelled|canceled|cancel)$/i.test(a.dataset.status||a.dataset.resultStatus||'')
+    ||/中止/.test(a.querySelector(':scope > .race-head h2')?.textContent||'');
+  const safeRead=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(_){return null}};
+  let last= safeRead(), restoring=false, explicit=false;
+  const initial=new URL(location.href);
+  const historyReturn=performance.getEntriesByType('navigation')[0]?.type==='back_forward';
+  const signature=s=>JSON.stringify(s);
+  const store=a=>{
+    if(restoring||!forecast()||!valid(a)||canceled(a))return;
+    const s={date,venue:a.dataset.venue,race:Number(a.dataset.race),
+      reporter:a.dataset.ochapReporterActive==='gemi'?'gemi':'ocha'};
+    if(signature(s)===signature(last))return;
+    try{localStorage.setItem(KEY,signature(s));last=s}catch(_){}
+  };
+  const exact=()=>articles.find(a=>a.dataset.venue===venue.value&&a.dataset.race===race.value&&shown(a));
+  const inViewport=()=>{
+    const top=Math.max(0,tabs.getBoundingClientRect().bottom);
+    return articles.find(a=>{
+      if(!shown(a))return false;
+      const b=a.getBoundingClientRect();
+      return b.bottom>top+1&&b.top<innerHeight;
+    });
+  };
+  const current=()=>exact()||inViewport();
+  const saveCurrent=()=>{const a=current();if(a)store(a)};
+  // Explicit selection supersedes a previously supplied race hash.
+  const clearHash=()=>{
+    if(!location.hash||!/^https?:$/.test(location.protocol))return;
+    try{const u=new URL(location.href);u.hash='';history.replaceState(history.state,'',u.pathname+u.search)}catch(_){}
+  };
+  for(const el of [venue,race]){
+    el.addEventListener('input',e=>{
+      if(restoring)return;
+      const a=exact(), linked=byId.get(location.hash.slice(1));
+      if(e.isTrusted||linked&&(venue.value!==linked.dataset.venue||
+          race.value!=='all'&&race.value!==linked.dataset.race)){
+        explicit=true;clearHash();
+      }
+      if(a)store(a);
+    });
+  }
+  document.addEventListener('click',e=>{
+    if(restoring||!e.isTrusted)return;
+    const el=e.target.closest?.('button,a,summary');
+    if(!el)return;
+    explicit=true;
+    if(el.id==='reset'||el.matches('[data-jump-venue],[data-jump-race]'))clearHash();
+    if(el.id==='reset'){
+      try{if(last?.date===date)localStorage.removeItem(KEY)}catch(_){}
+      last=null;return;
+    }
+    // Existing handlers run first; use the actual resulting race, never a guessed ID.
+    requestAnimationFrame(()=>{
+      if(!forecast())return;
+      const a=el.closest('article[id][data-venue][data-race]');
+      if(shown(a)){store(a);return}
+      const hash=byId.get(location.hash.slice(1));
+      if(shown(hash)&&el.matches('a[href*="#"]')){store(hash);return}
+      saveCurrent();
+    });
+  },{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveCurrent()});
+  window.addEventListener('pagehide',saveCurrent);
+  // A user-entered hash on an already open document is explicit navigation.
+  window.addEventListener('hashchange',()=>{
+    explicit=true;
+    const target=byId.get(location.hash.slice(1));
+    if(!valid(target)||!forecast())return;
+    restoring=true;
+    try{
+      venue.value=target.dataset.venue;race.value=target.dataset.race;
+      const q=document.getElementById('query');if(q)q.value='';
+      race.dispatchEvent(new Event('input',{bubbles:true}));
+      document.getElementById('cardsBtn')?.click();
+      if(shown(target))target.scrollIntoView({block:'start',behavior:'instant'});
+    }finally{restoring=false}
+    store(target);
+  });
+  // URL date selects the edition; never apply a saved state from a different issue.
+  // A supplied hash, non-forecast view or history navigation is authoritative.
+  if(historyReturn||initial.hash||initial.searchParams.get('view')&&initial.searchParams.get('view')!=='forecast'
+      ||!last||last.date!==date||!['ocha','gemi'].includes(last.reporter)
+      ||typeof last.venue!=='string'||!Number.isInteger(last.race))return;
+  const target=articles.find(a=>a.dataset.venue===last.venue&&Number(a.dataset.race)===last.race);
+  if(!valid(target)||canceled(target))return;
+  const saved=last;
+  // Wait only one frame for all injected scripts to finish; no polling or new requests.
+  requestAnimationFrame(()=>{
+    if(explicit||!forecast()||location.hash||!valid(target)||canceled(target))return;
+    restoring=true;
+    try{
+      venue.value=target.dataset.venue;race.value=target.dataset.race;
+      const query=document.getElementById('query');if(query)query.value='';
+      race.dispatchEvent(new Event('input',{bubbles:true}));
+      document.getElementById('cardsBtn')?.click();
+      const reporter=[...target.querySelectorAll(':scope > .ochap-report-tabs button')].find(b=>
+        saved.reporter==='gemi'?b.textContent.includes('Gemi兄'):b.textContent.includes('お茶P'));
+      if(reporter&&reporter.getAttribute('aria-pressed')!=='true')reporter.click();
+      if(shown(target))target.scrollIntoView({block:'start',behavior:'instant'});
+    }finally{restoring=false}
+  });
+})();
