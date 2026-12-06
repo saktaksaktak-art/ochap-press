@@ -636,7 +636,9 @@
     const rate=(h,n)=>n>0?(100*h/n).toFixed(1)+'%（'+h+'/'+n+'R）':'—';
     function draw(){
       const end=dateISO(jstYesterday()),start=dateISO(rangeStart(jstYesterday(),periods[state.period]));
-      const days=Object.entries(dayMap).filter(([d,v])=>d>=start&&d<=end&&v.date===d);
+      const entries=Object.entries(dayMap).filter(([d,v])=>d>=start&&d<=end&&v?.date===d);
+      const days=entries.filter(([,v])=>v.status==='REFERENCE');
+      const held=entries.length-days.length;
       const issueDates=new Set((window.__OCHAP_ISSUE_INDEX__?.issues||[]).map(x=>x.date).filter(d=>d>=start&&d<=end));
       const stats=['ocha','gemi'].map(author=>{
         const s={};
@@ -649,7 +651,7 @@
       const money=(s,k)=>s.finance_n>0&&!s.pending_finance?fmt(s[k]??0):'—';
       const count=(s,k,suffix='R')=>s.covered?(s[k]||0)+suffix:'—';
       host.replaceChildren(h2('記者別戦績｜独立集計'),
-        p(start+' ～ '+end+'（JST・前日まで）／収録 '+days.length+'日・発行号 '+issueDates.size+'日','public-note'),
+        p(start+' ～ '+end+'（JST・前日まで）／収録 '+days.length+'日・発行号 '+issueDates.size+'日・集計保留 '+held+'日','public-note'),
         makeSelect(periodNames,state.period,v=>{state.period=v;draw()},'独立戦績の集計期間'),
         makeSelect(labels,state.group,v=>{state.group=v;draw()},'独立戦績の購入区分'));
       if(!days.length)host.append(p('この期間はまだ未集計です。0%ではありません。','public-status'));
@@ -659,18 +661,19 @@
         row('◎1着率',s=>rate(s.head_hits||0,s.head_n||0)),
         row('本線2連単',s=>rate(s.two_hits||0,s.two_n||0)),
         row('3連単的中率',s=>rate(s.hits||0,s.n||0)),
-        row('購入点数',s=>count(s,'purchased','点')),
-        row('購入総額',s=>s.covered?fmt(s.stake):'—'),
+        row('3連単購入点数（照合済）',s=>count(s,'purchased','点')),
+        row('購入総額（照合済）',s=>s.covered?fmt(s.stake):'—'),
         row('払戻（返還含む）',s=>money(s,'gross')),
         row('返還',s=>money(s,'refund')),
         row('収支',s=>s.finance_n&&!s.pending_finance?fmt(s.gross-s.stake):'—'),
         row('回収率',s=>s.finance_n&&!s.pending_finance&&s.stake?(100*s.gross/s.stake).toFixed(1)+'%':'—'),
+        row('収支計算対象',s=>count(s,'finance_n')),
         row('収支確認待ち',s=>count(s,'pending_finance')),
         row('API速報対象',s=>count(s,'api_n')),
         row('結果待ち／中止',s=>s.covered?(s.waiting||0)+'／'+(s.cancelled||0)+'R':'—'),
         row('全券返還',s=>count(s,'all_refunded'))
       ]));
-      host.append(p('新聞掲載・締切前確認の参考集計。API速報を含む戦績は暫定。返還・的中払戻未確認があれば収支・回収率を保留。中止は通常不的中に含めず返還精算未確認。全区分は区分間重複を別購入。未収録日は不的中としない。正式BCとは別集計。','public-note'));
+      host.append(p('新聞掲載・締切前確認の参考集計。API速報を含む戦績は暫定。返還・的中払戻未確認があれば収支・回収率を保留。結果待ち・中止は購入額と収支に含めず、照合済み分のみ表示（中止の返還精算は未確認）。全区分は区分間重複を別購入。未収録日は不的中としない。正式BCとは別集計。','public-note'));
       if(!pairedAvailable)host.append(h2('両記者の直接対決'),p('同一条件の検証済み比較データは未集計です。独立戦績の差を直接対決の成績とは扱いません。','public-note'));
     }
     draw();
