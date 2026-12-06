@@ -272,3 +272,45 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         assert comparison.evaluate("document.documentElement.scrollWidth <= innerWidth")
         comparison.close()
     print("PASS: 11/19 public SHA reference scorecard at 390px and 1280px")
+
+    # Freeze browser time around a real archived deadline; never depend on CI wall time.
+    from datetime import datetime, timedelta, timezone
+    probe = browser.new_page(timezone_id="Asia/Tokyo")
+    probe.goto(url + "2026-11-16")
+    expect(probe.locator("#cards .special-badges")).to_have_count(12)
+    schedule = probe.locator('#cards > article[id][data-deadline]').evaluate_all("""articles => articles.map(a => ({
+      id:a.id, deadline:a.dataset.deadline, special:!!a.querySelector('.special-badges')
+    }))""")
+    expect(probe.locator("#ochap-closing-soon")).to_have_count(0)
+    probe.close()
+    assert schedule, "Published deadline fixture is empty"
+    parsed = [(r["id"], datetime.fromisoformat(r["deadline"]), r["special"]) for r in schedule]
+    target = min(d for _,d,special in parsed if special)
+    now = target - timedelta(minutes=5)
+    expected = sorted([(rid,d) for rid,d,_ in parsed if now < d <= now+timedelta(minutes=15)],
+                      key=lambda row:(row[1],tuple(map(int,re.findall(r"\d+",row[0])))))
+    assert expected
+    live = browser.new_page(viewport={"width":320,"height":844},is_mobile=True,has_touch=True,timezone_id="Asia/Tokyo")
+    live.clock.install(time=now)
+    live.goto(url+"2026-11-16")
+    strip=live.locator("#ochap-closing-soon")
+    expect(strip).to_be_visible()
+    buttons=strip.locator("button[data-race-id]")
+    expect(buttons).to_have_count(len(expected))
+    assert buttons.evaluate_all("(buttons)=>buttons.map(b=>b.dataset.raceId)")==[rid for rid,_ in expected]
+    expect(strip.get_by_text(re.compile(r"スーパー鉄板|特選")).first).to_be_attached()
+    assert live.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    rid=expected[0][0]
+    buttons.first.click()
+    expect(live.locator("#"+rid)).to_be_visible()
+    assert live.evaluate("location.hash")== "#"+rid
+    live.get_by_role("button",name="特選レース",exact=True).click()
+    expect(strip).not_to_be_visible()
+    live.get_by_role("button",name="予想",exact=True).click()
+    expect(strip).to_be_visible()
+    live.clock.set_system_time(max(d for _,d,_ in parsed)+timedelta(seconds=1))
+    live.clock.run_for(16000)
+    expect(strip).not_to_be_visible()
+    live.close()
+    print("PASS: closing-soon deadline ordering, special labels, 320px width, navigation, tab visibility, expiry and archive exclusion")
+
