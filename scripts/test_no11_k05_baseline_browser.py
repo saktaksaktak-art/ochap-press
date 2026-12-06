@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import json
 from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
@@ -22,11 +23,38 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
     Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as p:
         browser=p.chromium.launch(channel="chrome",args=["--no-sandbox"])
+        url=f"http://127.0.0.1:{server.server_port}/k05-fixture.html"
+        json_path="**/data/course-national/"+DAY+".json"
+        # Reproduce the original HTTP fixture byte-for-byte, including the
+        # absent encoding declaration, before applying the test-only correction.
+        probe=browser.new_page()
+        probe.route("**/k05-fixture.html",lambda r:r.fulfill(content_type="text/html",body=HTML))
+        probe.route(json_path,lambda r:r.fulfill(json=PAYLOAD))
+        with probe.expect_response(json_path) as response:
+            probe.goto(url,wait_until="networkidle")
+        assert response.value.status==200 and response.value.json()==PAYLOAD
+        prior=probe.evaluate("""() => ({
+          charset:document.characterSet,
+          summary:document.querySelector('summary').textContent,
+          recognized:/^02\\s.*決まり手/.test(document.querySelector('summary').textContent),
+          caption:document.querySelector('.ochap-method-section > p.small').textContent,
+          rows:document.querySelector('article').querySelectorAll('tfoot [data-ochap-baseline-course]').length
+        })""")
+        print("K05b ORIGINAL_FIXTURE "+json.dumps(prior,ensure_ascii=False),flush=True)
+        probe.close()
+        fixed_html=HTML.replace("<html>","<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"></head>",1)
         for valid in (True,False):
             page=browser.new_page()
-            page.route("**/k05-fixture.html",lambda r:r.fulfill(content_type="text/html",body=HTML))
-            page.route("**/data/course-national/"+DAY+".json",lambda r:r.fulfill(json=PAYLOAD) if valid else r.fulfill(status=404,body="missing"))
-            page.goto(f"http://127.0.0.1:{server.server_port}/k05-fixture.html",wait_until="networkidle")
+            errors=[]
+            page.on("pageerror",lambda error:errors.append(str(error)))
+            page.route("**/k05-fixture.html",lambda r:r.fulfill(content_type="text/html; charset=utf-8",body=fixed_html))
+            page.route(json_path,lambda r:r.fulfill(json=PAYLOAD) if valid else r.fulfill(status=404,body="missing"))
+            with page.expect_response(json_path) as response:
+                page.goto(url,wait_until="networkidle")
+            assert response.value.status==(200 if valid else 404)
+            if valid: assert response.value.json()==PAYLOAD
+            assert page.evaluate("document.characterSet")=="UTF-8"
+            assert page.locator("article summary").all_text_contents()==["02 コースデータ・決まり手"]*3
             for i in range(1,4):
                 a=page.locator(f'article[data-venue="{i}"]')
                 expect(a.locator(".rich-course tbody")).to_have_text(f"original course {i}")
@@ -34,6 +62,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
                 expect(a.locator("tfoot [data-ochap-baseline-course]")).to_have_count(6 if valid and i<3 else 0)
                 expect(a.locator("[data-ochap-baseline-picker]")).to_have_count(1 if valid and i<3 else 0)
                 if not valid or i==3:expect(a.locator("tfoot")).to_have_text("未取得")
+                else:
+                    expect(a.locator("tfoot [data-ochap-baseline-course='1']")).to_contain_text("101")
+                    expect(a.locator("tfoot [data-ochap-baseline-course='1']")).to_contain_text("53%")
+            assert not errors,errors
+            print("K05b UTF8_FIXTURE "+json.dumps({"valid":valid,"charset":page.evaluate("document.characterSet"),
+                "http":response.value.status,"rows":[page.locator(f'article[data-venue="{i}"] tfoot [data-ochap-baseline-course]').count() for i in range(1,4)]}),flush=True)
             page.close()
         browser.close()
 print("K05 modern footer-only browser checks PASS")
