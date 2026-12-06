@@ -126,6 +126,7 @@
     if(race&&target.dataset.race)race.value=target.dataset.race;
     (race||venue)?.dispatchEvent(new Event('input',{bubbles:true}));
     document.getElementById('cardsBtn')?.click();
+    rememberRace(target);
     requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
     return true;
   }
@@ -684,6 +685,7 @@
     const current=new URL(location.href);if(which==='forecast')current.searchParams.delete('view');else current.searchParams.set('view',which);
     if(location.protocol==='http:' || location.protocol==='https:') history.replaceState(null,'',current.pathname+current.search+current.hash);
     updateClosingSoon();
+    showResume();
   }
 
   // Today's frozen race headings already contain official closing timestamps.
@@ -943,6 +945,106 @@
   }
 
   mountForecastCopy();
+
+  // A single device-local bookmark. Do not save an automatically restored scroll
+  // position or silently navigate on load. Only explicit reading/navigation updates it.
+  const resumeKey='ochap.reader.last-race.v1';
+  const raceIdPattern=/^v(?:[1-9]|1[0-9]|2[0-4])-r(?:[1-9]|1[0-2])$/;
+  let resumeHost=null,resumeLink=null,resumeValue=null,resumeArmed=false,resumeFrame=0;
+  function validResume(record){
+    return record&&/^\d{4}-\d{2}-\d{2}$/.test(record.date||'')&&
+      !!issueFor(record.date)&&raceIdPattern.test(record.id||'')&&
+      typeof record.title==='string'&&record.title.length<=40&&/^.{1,30}\s+\d{1,2}R$/.test(record.title);
+  }
+  function showResume(){
+    if(!resumeHost)return;
+    const allowed=validResume(resumeValue)&&controls.forecast.getAttribute('aria-pressed')==='true';
+    resumeHost.hidden=!allowed;
+    if(!allowed)return;
+    const label='前回の続き：'+(resumeValue.date===issueDate?'':resumeValue.date.slice(5).replace('-','/')+' ')+resumeValue.title;
+    if(resumeLink.textContent!==label)resumeLink.textContent=label;
+  }
+  function rememberRace(article){
+    if(!article||!raceIdPattern.test(article.id)||!article.closest('#cards')||
+      controls.forecast.getAttribute('aria-pressed')!=='true')return;
+    const title=article.querySelector(':scope > .race-head h2')?.textContent.match(/^(.+?)\s+(\d{1,2})R\b/);
+    if(!title||Number(title[2])!==Number(article.id.split('-r')[1]))return;
+    const record={date:issueDate,id:article.id,title:title[1]+' '+title[2]+'R'};
+    if(!validResume(record)||(resumeValue?.date===record.date&&resumeValue.id===record.id))return;
+    try{localStorage.setItem(resumeKey,JSON.stringify(record));resumeValue=record;showResume();}catch(_){}
+  }
+  function rememberVisibleRace(){
+    if(!resumeArmed||document.hidden||controls.forecast.getAttribute('aria-pressed')!=='true')return;
+    const cards=document.getElementById('cards');
+    if(!cards||cards.hidden||!cards.getClientRects().length)return;
+    const top=Math.max(0,nav.getBoundingClientRect().bottom),bottom=window.innerHeight;
+    if(bottom<=top+30)return;
+    const candidates=[...cards.querySelectorAll(':scope > article[id]')].flatMap(article=>{
+      if(article.hidden||article.classList.contains('ochap-settle-filtered')||!article.getClientRects().length)return [];
+      const r=article.getBoundingClientRect();
+      const visible=Math.min(bottom,r.bottom)-Math.max(top,r.top);
+      return visible>=Math.min(80,(bottom-top)/3)?[{article,visible,top:r.top}]:[];
+    }).sort((a,b)=>b.visible-a.visible||a.top-b.top);
+    if(candidates[0])rememberRace(candidates[0].article);
+  }
+  function mountResume(){
+    try{resumeValue=JSON.parse(localStorage.getItem(resumeKey)||'null');}catch(_){}
+    resumeHost=document.createElement('div');resumeHost.id='ochap-resume-race';
+    resumeHost.style.cssText='display:flex;align-items:center;gap:5px;margin:5px auto;padding:0 9px;box-sizing:border-box;max-width:680px;width:100%';
+    resumeHost.hidden=true;
+    resumeLink=document.createElement('button');resumeLink.type='button';
+    resumeLink.style.cssText='flex:1;min-width:0;text-align:left;color:#193e69;background:#f4f7fb;border:1px solid #bdcce0;border-radius:6px;padding:7px 9px;font:600 12px/1.4 system-ui,sans-serif;overflow-wrap:anywhere';
+    const clear=document.createElement('button');clear.type='button';clear.textContent='×';
+    clear.setAttribute('aria-label','前回閲覧レースの記録を消す');
+    clear.style.cssText='flex:none;padding:5px 9px;font:600 14px system-ui,sans-serif';
+    clear.addEventListener('click',()=>{
+      try{localStorage.removeItem(resumeKey);}catch(_){}
+      resumeValue=null;resumeArmed=false;showResume();
+    });
+    resumeLink.addEventListener('click',()=>{
+      if(!validResume(resumeValue))return;
+      const {date,id}=resumeValue;
+      if(date!==issueDate){
+        const url=new URL(location.href);
+        url.searchParams.set('date',date);url.searchParams.delete('view');url.hash=id;
+        location.href=url.href;return;
+      }
+      const target=document.getElementById(id);
+      if(!target){resumeHost.hidden=true;return;}
+      const filter=document.querySelector('#ochap-settle-controls select[aria-label="結果で絞り込み"]');
+      if(filter&&filter.value!=='all'){filter.value='all';filter.dispatchEvent(new Event('change',{bubbles:true}));}
+      jumpToForecast(id);
+    });
+    resumeHost.append(resumeLink,clear);
+    nav.insertAdjacentElement('afterend',resumeHost);
+    // A user gesture enables scroll tracking. The initial visit itself is not a read.
+    for(const event of ['wheel','touchmove','pointerdown','keydown']){
+      document.addEventListener(event,e=>{
+        if(!e.isTrusted||e.target?.closest?.('#ochap-resume-race,#ochap-public-roles,#ochap-issue-datebar'))return;
+        if(event==='keydown'&&!['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key))return;
+        resumeArmed=true;
+      },{passive:true});
+    }
+    window.addEventListener('scroll',()=>{
+      if(!resumeArmed||resumeFrame)return;
+      resumeFrame=requestAnimationFrame(()=>{resumeFrame=0;rememberVisibleRace();});
+    },{passive:true});
+    document.addEventListener('click',e=>{
+      const link=e.target.closest?.('a[data-jump-race],a[data-jump-venue],a.racejump');
+      if(link){
+        const v=document.getElementById('venue')?.value;
+        const id=link.dataset.jumpRace?'v'+v+'-r'+link.dataset.jumpRace:link.hash.slice(1);
+        rememberRace(document.getElementById(id));
+      }else{
+        const article=e.target.closest?.('#cards > article[id]');
+        if(article)rememberRace(article);
+      }
+    });
+    window.addEventListener('pagehide',()=>rememberVisibleRace());
+    showResume();
+  }
+
+  mountResume();
   mountClosingSoon();
   const requested=new URL(location.href).searchParams.get('view');
   switchView(controls[requested]?.dataset?.view===requested?requested:'forecast');
