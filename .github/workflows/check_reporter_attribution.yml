@@ -58,6 +58,7 @@ jobs:
         run: |
           python -m py_compile scripts/results_flash.py scripts/publish_public_results.py scripts/reconcile_public_results.py
           python -m unittest discover -s tests -p 'test_public_results*.py' -v
+          python -m unittest discover -s tests -p 'test_public_popularity.py' -v
           node scripts/test_results_flash_dispatcher.js
 
       - name: Verify production-shaped newspaper in Chrome
