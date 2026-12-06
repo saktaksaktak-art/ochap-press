@@ -213,8 +213,8 @@
     if(!caption){
       caption=create('p','ochap-race-status-caption');
       caption.id='ochap-race-status-caption';
-      caption.style.cssText='font:600 11px/1.4 system-ui,sans-serif;color:#526477;margin:3px 3vw 0';
-      nav.before(caption);
+      caption.style.cssText='font:600 11px/1.4 system-ui,sans-serif;color:#526477;margin:0;flex:0 0 100%';
+      nav.prepend(caption);
     }
     const title=(venue.value==='all'?'全国表示中・番号の移動先：':'')+venueName+'｜レース状況';
     if(caption.textContent!==title)caption.textContent=title;
