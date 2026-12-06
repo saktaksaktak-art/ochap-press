@@ -108,6 +108,12 @@ assert.equal(liveRecords(bulletin,forecasts,{...issue,date:'2026-11-15'},date).l
 const hit=rows.find(r=>r.reporters.ocha.main.includes(r.order.join('-')));
 const unsettled=liveScore([{...hit,trifecta_payout_yen:null}],'ocha','main');
 assert.equal(unsettled.three,1);assert.equal(unsettled.profit,null);
+const unknownRefund=liveScore([{...hit,refund_boats:undefined}],'ocha','main');
+assert.equal(unknownRefund.refundUnknown,1);assert.equal(unknownRefund.profit,null);assert.equal(unknownRefund.roi,null);
+const markFixture={...hit,reporters:{ocha:{main:['1-2-3'],main_pick:'1'}}};
+assert.equal(liveScore([markFixture],'ocha','main').winN,0,'a ticket head is not evidence of the published mark');
+markFixture.reporters.ocha.published_main_mark=String(hit.order[0]);
+assert.equal(liveScore([markFixture],'ocha','main').win,1);
 console.log('PASS: production 11/16 reference scorecards and agreement, both journalists, deadlines, missing payouts and excluded races');
 
 // Read the 11/19 published Gemi JSON through the real browser loader. An issue
