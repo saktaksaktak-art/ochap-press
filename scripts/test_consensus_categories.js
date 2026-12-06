@@ -139,3 +139,21 @@ assert.equal(attachLiveResults(followup,{...results,date:'2026-11-15'},undefined
 assert.equal(attachLiveResults(followup,{...results,races:[...results.races,results.races[0]]},undefined)[0].result,null);
 assert.equal(attachLiveResults(followup,{...results,checked_at_jst:time('08:30')},undefined)[0].result,null);
 console.log('PASS: reader-only followup comparison with mismatched inputs and absent metrics');
+
+{
+  const date='2026-12-06';
+  const proof={race_no:1,order:[1,2,3],method:'逃げ',trifecta_payout_yen:900,exacta_payout_yen:400,refund_boats:[]};
+  const row={...proof,venue_code:7,official_confirmed:true,result_status:'CONFIRMED_OFFICIAL_PUBLIC',
+    official_confirmation_kind:'official_result_list_v1',official_result_source_ref:'https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261206&jcd=07',
+    official_html_sha256:'a'.repeat(64),source_confirmed_at_jst:date+'T20:00:00+09:00',official_list_evidence:{...proof}};
+  const {readBulletin,validOfficialListRow}=ctx.window.OchaPConsensus;
+  const read=r=>readBulletin({date,schema_version:'1.0',checked_at_jst:date+'T21:00:00+09:00',races:[r]},date).results.get('7:1');
+  assert.equal(validOfficialListRow(row,date),true);
+  assert.equal(read(row).official_confirmed,true);
+  for(const bad of [{...row,official_html_sha256:'fake'},{...row,official_result_source_ref:row.official_result_source_ref.replace('07','22')},
+    {...row,official_list_evidence:{...proof,race_no:2}},{...row,refund_boats:[6]},{...row,method:'差し'}]){
+    assert.equal(validOfficialListRow(bad,date),false);
+    assert.equal(read(bad),null);
+  }
+  console.log('PASS: reader official list proof, race identity, digest, settlement and refund guard');
+}
