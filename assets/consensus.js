@@ -94,6 +94,25 @@
       (!issue?.gemi_publication_pending||!!gemiPublication)&&publication<readTime(r.deadline)&&
       (r.pair_timing_eligible===true||(!r.input_versions_differ&&cutoff<readTime(r.deadline)));
   }
+  function validOfficialListRow(row,date){
+    if(!row||row.official_confirmed!==true||row.result_status!=='CONFIRMED_OFFICIAL_PUBLIC'||row.official_confirmation_kind!=='official_result_list_v1'||
+       !/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isInteger(row.venue_code)||row.venue_code<1||row.venue_code>24||
+       !Number.isInteger(row.race_no)||row.race_no<1||row.race_no>12||
+       row.official_result_source_ref!=='https://www.boatrace.jp/owpc/pc/race/resultlist?hd='+date.replaceAll('-','')+'&jcd='+String(row.venue_code).padStart(2,'0')||
+       !/^[0-9a-f]{64}$/.test(row.official_html_sha256||'')||
+       !Array.isArray(row.order)||row.order.length!==3||!row.order.every(boat)||new Set(row.order).size!==3||
+       !['逃げ','差し','まくり','まくり差し','抜き','恵まれ'].includes(row.method)||
+       !Number.isInteger(row.trifecta_payout_yen)||row.trifecta_payout_yen<100||
+       !Number.isInteger(row.exacta_payout_yen)||row.exacta_payout_yen<100||
+       !Array.isArray(row.refund_boats)||!row.refund_boats.every(boat)||
+       row.refund_boats.some((b,i)=>row.order.includes(b)||(i>0&&b<=row.refund_boats[i-1])))return false;
+    const at=readTime(row.source_confirmed_at_jst);
+    if(!Number.isFinite(at)||new Date(at+9*3600000).toISOString().slice(0,10)<date)return false;
+    const evidence=row.official_list_evidence;
+    const fields=['order','method','trifecta_payout_yen','exacta_payout_yen','refund_boats'];
+    return !!evidence&&Object.keys(evidence).length===6&&evidence.race_no===row.race_no&&
+      fields.every(k=>Object.prototype.hasOwnProperty.call(evidence,k)&&JSON.stringify(evidence[k])===JSON.stringify(row[k]));
+  }
   function readBulletin(feed,date){
     if(feed?.date!==date||feed.schema_version!=='1.0'||!Array.isArray(feed.races))return null;
     const checkedAt=readTime(feed.checked_at_jst);
@@ -112,7 +131,9 @@
         const url=new URL(official?row.official_result_source_ref:row.result_source_ref);
         if(url.protocol!=='https:')continue;
         if(official){
-          if(url.hostname!=='www.boatrace.jp'||url.pathname!=='/owpc/pc/race/raceresult'||
+          if(row.official_confirmation_kind!==undefined||row.official_list_evidence!==undefined){
+            if(!validOfficialListRow(row,date))continue;
+          }else if(url.hostname!=='www.boatrace.jp'||url.pathname!=='/owpc/pc/race/raceresult'||
             url.searchParams.get('hd')!==date.replaceAll('-','')||Number(url.searchParams.get('jcd'))!==row.venue_code||
             Number(url.searchParams.get('rno'))!==row.race_no)continue;
         }else if(row.official_confirmed!==false||row.result_status!=='API_REPORTED'||
@@ -303,6 +324,6 @@
     }
     await state.refresh();
   }
-  window.OchaPConsensus={mount,ticketRoles,attachLiveResults,liveMetrics,readBulletin,eligibleRaces,normalizePublishedData,isUnverifiedComparison};
+  window.OchaPConsensus={mount,ticketRoles,attachLiveResults,liveMetrics,readBulletin,validOfficialListRow,eligibleRaces,normalizePublishedData,isUnverifiedComparison};
 })();
 
