@@ -21,6 +21,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
         panel=page.locator("#ochap-settle-controls")
         expect(panel).to_be_visible()
         expect(page.locator("#ochap-public-roles button")).to_have_count(6)
+        expect(page.locator("#ochap-race-status-caption")).to_contain_text("鉄 鉄板")
         original=page.locator("#cards article[id^='v']").first
         id=original.get_attribute("id")
         assert id and id.startswith("v") and "-r" in id
@@ -79,6 +80,15 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
     expect(page.locator("#cards article[id='"+id+"'] .ochap-settle-bulletin")).to_contain_text("API速報・未確定")
     page.get_by_label("結果で絞り込み").select_option("official")
     expect(page.locator("#cards article[id^='v']:not(.ochap-settle-filtered)")).to_have_count(0)
+    page.close()
+    # No.07-B: retired legend is hidden in current editions only; live marks remain.
+    page=browser.new_page(viewport={"width":390,"height":844},timezone_id="Asia/Tokyo")
+    page.goto(base+"index.html?date=2026-12-06")
+    caption=page.locator("#ochap-race-status-caption")
+    expect(caption).to_contain_text("★ 特選　🎯 スーパー鉄板 ／ 的中＝記者の3連単的中")
+    expect(caption).not_to_contain_text("鉄 鉄板")
+    expect(page.locator('.race-links a[data-jump-race]')).to_have_count(12)
+    expect(page.locator('.race-links a[data-jump-race="1"]')).to_contain_text("🎯")
     page.close()
     browser.close()
     print("PASS: compact three-line settlement, 100-yen finance, A/B/D toggles, official/API boundary, 390/1280.")
