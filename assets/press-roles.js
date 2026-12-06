@@ -805,6 +805,144 @@
     loadNewspaperSpecial().then(picks=>{closingPicks=picks;updateClosingSoon();});
   }
 
+
+  // Copy public editorial text without changing the active reporter, folds, or frozen HTML.
+  let richCopyPromise;
+  const copyText=node=>String(node?.textContent||'').replace(/\s+/g,' ').trim();
+  const editorialText=root=>{
+    const blocks=new Set(['P','DIV','SECTION','DETAILS','SUMMARY','H2','H3','H4','H5','LI','UL','OL','TR','TABLE','TBODY','THEAD']);
+    function visit(node){
+      if(node.nodeType===3)return node.textContent.replace(/\s+/g,' ');
+      if(node.nodeType!==1||node.matches('script,style,svg,figure,img,button,input,select,textarea,.compact-docket,.ochap-settle-bulletin,.ochap-header-result,.ochap-gemi-status,[data-rich-key$=":sources"]'))return '';
+      if(node.tagName==='BR')return '\n';
+      if(node.tagName==='TD'||node.tagName==='TH')return copyText(node)+'\t';
+      if(node.classList.contains('ticket')||node.classList.contains('combo')){
+        const clone=node.cloneNode(true);
+        const rank=copyText(clone.querySelector('small:not(.ticket-reason),.ticket-rank'));
+        const reason=copyText(clone.querySelector('.ticket-reason'));
+        clone.querySelectorAll('small,.ticket-rank,.ticket-reason').forEach(n=>n.remove());
+        const ticket=node.dataset.ticket||copyText(clone);
+        return '\n'+[rank,ticket,reason].filter(Boolean).join(' ')+'\n';
+      }
+      const body=[...node.childNodes].map(visit).join('');
+      return blocks.has(node.tagName)?'\n'+body+'\n':body;
+    }
+    return visit(root).split('\n').map(line=>line.replace(/[ \t]+$/,'').replace(/^ +/,'')).filter(Boolean).join('\n');
+  };
+  async function richCopyData(){
+    const source=document.getElementById('ochap-rich-payload');
+    if(!source)return null;
+    if(!richCopyPromise)richCopyPromise=(async()=>{
+      const bytes=Uint8Array.from(atob(source.textContent.trim()),c=>c.charCodeAt(0));
+      const data=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+      if(data.schema!=='ochap.editorial-fragments.v2'||data.date!==issueDate||!data.fragments)throw Error('詳報データ不一致');
+      return data.fragments;
+    })().catch(err=>{richCopyPromise=null;throw err;});
+    return richCopyPromise;
+  }
+  async function ochaCopy(article){
+    const source=article.querySelector(':scope > .copy');
+    if(!source||!source.querySelector('.tickets .ticket'))return null;
+    const clone=source.cloneNode(true);
+    // Shared entry/course tables are not predictions. Include all editorial branches,
+    // support reasons and ST text, even when the reader's fold has never been opened.
+    for(const d of clone.querySelectorAll('details')){
+      const key=d.dataset.richKey||'',title=copyText(d.querySelector(':scope > summary'));
+      if(key.endsWith(':sources')||/^(?:01|02)\s|^出走表・コース成績/.test(title))d.remove();
+    }
+    const lazy=[...clone.querySelectorAll('details[data-rich-key]')];
+    if(lazy.length){
+      const fragments=await richCopyData();
+      for(const d of lazy){
+        const key=d.dataset.richKey,host=d.querySelector('.rich-fragment');
+        if(!host)throw Error('詳報の表示領域なし');
+        if(fragments&&typeof fragments[key]==='string'){
+          // Detached template: extract text only, do not insert original fragments into the live DOM.
+          const template=document.createElement('template');template.innerHTML=fragments[key];
+          host.replaceChildren(template.content.cloneNode(true));
+        }else if(d.dataset.richLoaded!=='true')throw Error('詳報未取得');
+      }
+    }
+    const text=editorialText(clone);
+    return text||null;
+  }
+  function gemiCopy(article){
+    const pane=article.querySelector(':scope > .ochap-gemi-pane');
+    if(!pane||pane.querySelector('.ochap-gemi-status')||!pane.querySelector('.picks .combo'))return null;
+    return editorialText(pane);
+  }
+  function copyTitle(article){
+    const raw=copyText(article.querySelector(':scope > .race-head h2'));
+    const race=raw.match(/^(.+?\s+\d{1,2}R)(?:\s*締切\s*(\d{1,2}:\d{2}))?/);
+    return '【お茶P新聞｜'+issueDate+'｜'+(race?.[1]||article.id)+(race?.[2]?' 締切 '+race[2]:'')+'】';
+  }
+  function fallbackCopy(text,status){
+    const area=document.createElement('textarea');
+    area.value=text;area.readOnly=true;
+    area.setAttribute('aria-label','予想全文（手動コピー）');
+    area.style.cssText='display:block;width:100%;min-height:100px;box-sizing:border-box;font-size:13px;margin-top:4px';
+    status.after(area);area.focus();area.select();area.setSelectionRange(0,text.length);
+    let copied=false;
+    try{copied=document.execCommand('copy');}catch(_){}
+    if(copied){area.remove();status.textContent='コピーしました';}
+    else status.textContent='自動コピーできません。選択した全文を手動でコピーしてください。';
+  }
+  function mountForecastCopy(){
+    for(const article of document.querySelectorAll('article[id^="v"]')){
+      if(!/^v\d+-r\d+$/.test(article.id))continue;
+      const head=article.querySelector(':scope > .race-head');
+      if(!head||head.querySelector('.ochap-copy-menu'))continue;
+      const menu=document.createElement('details');menu.className='ochap-copy-menu';
+      menu.style.cssText='padding:2px 0;margin-top:4px;border:0';
+      const summary=document.createElement('summary');summary.textContent='▤ 予想全文コピー';
+      summary.style.cssText='font:600 12px/1.5 system-ui,sans-serif;color:#193e69;cursor:pointer;width:max-content;max-width:100%';
+      const choices=document.createElement('div');
+      choices.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:4px 0';
+      const status=document.createElement('p');status.setAttribute('role','status');
+      status.style.cssText='font:500 11px/1.4 system-ui,sans-serif;margin:2px 0;color:#526477';
+      const buttons={};
+      let preparedOcha=null,serial=0;
+      for(const [key,label] of [['ocha','お茶P'],['gemi','Gemi兄'],['both','両記者']]){
+        const button=document.createElement('button');
+        button.type='button';button.textContent=label+'をコピー';
+        button.disabled=true;
+        button.style.cssText='font:600 12px/1.4 system-ui,sans-serif;padding:6px 8px;min-height:32px';
+        button.addEventListener('click',()=>{
+          const o=preparedOcha,g=gemiCopy(article);
+          if((key!=='gemi'&&!o)||(key!=='ocha'&&!g)){status.textContent='選択した記者の原稿を取得できません。';return;}
+          const text=[copyTitle(article),
+            ...(key!=='gemi'?['【お茶P記者】\n'+o]:[]),
+            ...(key!=='ocha'?['【Gemi兄記者】\n'+g]:[])].join('\n\n');
+          menu.querySelector('textarea')?.remove();
+          if(navigator.clipboard?.writeText){
+            navigator.clipboard.writeText(text).then(()=>{status.textContent='コピーしました';})
+              .catch(()=>fallbackCopy(text,status));
+          }else fallbackCopy(text,status);
+        });
+        choices.append(button);buttons[key]=button;
+      }
+      function availability(){
+        const g=!!gemiCopy(article);
+        buttons.ocha.disabled=!preparedOcha;
+        buttons.gemi.disabled=!g;
+        buttons.both.disabled=!preparedOcha||!g;
+      }
+      menu.addEventListener('toggle',async()=>{
+        const request=++serial;
+        if(!menu.open){menu.querySelector('textarea')?.remove();return;}
+        preparedOcha=null;availability();status.textContent='掲載原稿を準備中…';
+        try{const text=await ochaCopy(article);if(request!==serial)return;preparedOcha=text;}
+        catch(_){if(request!==serial)return;status.textContent='お茶P詳報を取得できません。再度開いてください。';availability();return;}
+        availability();
+        status.textContent=preparedOcha?'印・買い目・展開解説・ST考察をコピー':'お茶P原稿未掲載';
+      });
+      const pane=article.querySelector(':scope > .ochap-gemi-pane');
+      if(pane)new MutationObserver(()=>{if(menu.open)availability();}).observe(pane,{childList:true,subtree:true});
+      menu.append(summary,choices,status);head.append(menu);
+    }
+  }
+
+  mountForecastCopy();
   mountClosingSoon();
   const requested=new URL(location.href).searchParams.get('view');
   switchView(controls[requested]?.dataset?.view===requested?requested:'forecast');
