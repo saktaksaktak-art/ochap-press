@@ -497,6 +497,7 @@
   function renderComparison(){
     versus.replaceChildren(h2('お茶P記者 vs Gemi兄記者'),p('同一M0入力・同一レース・締切前凍結の両記者予想だけを比較。事後検証は対象外。','public-note'));
     if(comparison?.host)versus.prepend(comparison.host);
+    if(comparison?.periodHost)versus.prepend(comparison.periodHost);
     const control=document.createElement('div');control.className='public-controls';
     control.append(
       makeSelect(periodNames,chosenPeriod,v=>{chosenPeriod=v;renderComparison()},'集計期間'),
@@ -625,6 +626,55 @@
     definitions.append(p('着順だけからA〜Dを決めません。記者の得意不得意は公開可能な検証済み集計だけで示します。','public-note'));
     versus.append(definitions);
   }
+
+  // Sum only dated sufficient statistics: no historical forecast/result fetches.
+  function renderReporterPeriod(host,data,pairedAvailable){
+    const state={period:'week',group:'all'};
+    const dayMap=data?.schema==='ochap.press.reporter-daily.v1'&&data.days&&typeof data.days==='object'?data.days:{};
+    const labels={all:'全区分',main:'本線',reverse:'逆張り',navi:'舟券ナビ'};
+    const fmt=n=>Number.isFinite(n)?n.toLocaleString('ja-JP')+'円':'—';
+    const rate=(h,n)=>n>0?(100*h/n).toFixed(1)+'%（'+h+'/'+n+'R）':'—';
+    function draw(){
+      const end=dateISO(jstYesterday()),start=dateISO(rangeStart(jstYesterday(),periods[state.period]));
+      const days=Object.entries(dayMap).filter(([d,v])=>d>=start&&d<=end&&v.date===d);
+      const issueDates=new Set((window.__OCHAP_ISSUE_INDEX__?.issues||[]).map(x=>x.date).filter(d=>d>=start&&d<=end));
+      const stats=['ocha','gemi'].map(author=>{
+        const s={};
+        for(const [,d] of days)for(const [k,v] of Object.entries(d.reporters?.[author]?.[state.group]||{}))if(Number.isSafeInteger(v)&&v>=0)s[k]=(s[k]||0)+v;
+        const published=days.reduce((n,[,d])=>n+(d.published_counts?.[author]||0),0);
+        const covered=days.filter(([,d])=>d.published_counts?.[author]>0).length;
+        return {...s,published,covered};
+      });
+      const row=(label,fn)=>[label,...stats.map(fn)];
+      const money=(s,k)=>s.finance_n>0&&!s.pending_finance?fmt(s[k]??0):'—';
+      const count=(s,k,suffix='R')=>s.covered?(s[k]||0)+suffix:'—';
+      host.replaceChildren(h2('記者別戦績｜独立集計'),
+        p(start+' ～ '+end+'（JST・前日まで）／収録 '+days.length+'日・発行号 '+issueDates.size+'日','public-note'),
+        makeSelect(periodNames,state.period,v=>{state.period=v;draw()},'独立戦績の集計期間'),
+        makeSelect(labels,state.group,v=>{state.group=v;draw()},'独立戦績の購入区分'));
+      if(!days.length)host.append(p('この期間はまだ未集計です。0%ではありません。','public-status'));
+      host.append(makeTable(['評価指標','おちゃっぴー','Gemi兄'],[
+        row('集計対象のある日',s=>s.covered+'日'),
+        row('照合対象の掲載R',s=>s.covered?s.published+'R':'—'),
+        row('◎1着率',s=>rate(s.head_hits||0,s.head_n||0)),
+        row('本線2連単',s=>rate(s.two_hits||0,s.two_n||0)),
+        row('3連単的中率',s=>rate(s.hits||0,s.n||0)),
+        row('購入点数',s=>count(s,'purchased','点')),
+        row('購入総額',s=>s.covered?fmt(s.stake):'—'),
+        row('払戻（返還含む）',s=>money(s,'gross')),
+        row('返還',s=>money(s,'refund')),
+        row('収支',s=>s.finance_n&&!s.pending_finance?fmt(s.gross-s.stake):'—'),
+        row('回収率',s=>s.finance_n&&!s.pending_finance&&s.stake?(100*s.gross/s.stake).toFixed(1)+'%':'—'),
+        row('収支確認待ち',s=>count(s,'pending_finance')),
+        row('API速報対象',s=>count(s,'api_n')),
+        row('結果待ち／中止',s=>s.covered?(s.waiting||0)+'／'+(s.cancelled||0)+'R':'—'),
+        row('全券返還',s=>count(s,'all_refunded'))
+      ]));
+      host.append(p('新聞掲載・締切前確認の参考集計。API速報を含む戦績は暫定。返還・的中払戻未確認があれば収支・回収率を保留。中止は通常不的中に含めず返還精算未確認。全区分は区分間重複を別購入。未収録日は不的中としない。正式BCとは別集計。','public-note'));
+      if(!pairedAvailable)host.append(h2('両記者の直接対決'),p('同一条件の検証済み比較データは未集計です。独立戦績の差を直接対決の成績とは扱いません。','public-note'));
+    }
+    draw();
+  }
   let comparison;
   async function refreshComparison(state){
     if(state.archived||state.loading)return;
@@ -659,15 +709,18 @@
     if(comparison){await refreshComparison(comparison);return;}
     const host=document.createElement('div');
     host.className='ochap-scorecard-mount';
-    const state={date:issueDate,host,loading:true};
+    const periodHost=card();
+    const state={date:issueDate,host,periodHost,loading:true};
     comparison=state;
-    versus.replaceChildren(h2('記者別成績・比較'),host);
-    const [data,archived]=await Promise.all([
+    versus.replaceChildren(h2('記者別成績・比較'),periodHost,host);
+    const [data,archived,periodData]=await Promise.all([
       fetchJson('./data/public-performance.json').catch(()=>null),
-      window.OchaPScorecard?.mount(host,issueDate,{deferEmpty:true})
+      window.OchaPScorecard?.mount(host,issueDate,{deferEmpty:true}),
+      fetchJson('./data/reporter-period-daily.json').catch(()=>null)
     ]);
     performance=data?.schema_version==='1.0'&&Array.isArray(data.records)?data:{records:[]};
     state.archived=archived;state.loading=false;
+    renderReporterPeriod(periodHost,periodData,performance.records.length>0);
     if(performance.records.length)renderComparison();
     if(!archived&&!versus.hidden)await refreshComparison(state);
   }
