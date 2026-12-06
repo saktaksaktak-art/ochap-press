@@ -52,5 +52,29 @@
   heatmap.textContent = '予想成績ヒートマップ';
   heatmap.className = 'ochap-issue-refresh';
   toolbar.append(label,chooser,refresh,heatmap);
+
+  // Keep the existing latest-edition fallback, but never present it as the
+  // requested unpublished date. No change to archive selection or result dates.
+  const requested = new URL(window.location.href).searchParams.get('date');
+  if (requested !== null && requested !== selected &&
+      !manifest.issues.some(issue => issue.date === requested)) {
+    const isoDate = value => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
+      const parsed = new Date(value + 'T00:00:00Z');
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === value;
+    };
+    const displayDate = value => value.replaceAll('-','/');
+    const notice = document.createElement('p');
+    notice.id = 'ochap-missing-edition-notice';
+    notice.setAttribute('role','status');
+    notice.textContent = (isoDate(requested)
+      ? displayDate(requested) + '号は未掲載です。'
+      : '指定された発行日の新聞は見つかりません。') +
+      '新聞は最新号' + (isoDate(selected) ? '（' + displayDate(selected) + '）' : '') + 'を表示しています。';
+    notice.style.cssText = 'flex:0 0 100%;min-width:0;box-sizing:border-box;margin:0;padding:3px 6px;border-radius:4px;background:#f4f7fb;color:#193e69;font:500 12px/1.5 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere';
+    toolbar.style.flexWrap = 'wrap';
+    toolbar.append(notice);
+  }
+
   (document.querySelector('header#top') || document.querySelector('header') || document.querySelector('main') || document.body.firstElementChild || document.body).before(toolbar);
 })();
