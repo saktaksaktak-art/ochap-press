@@ -153,7 +153,8 @@
     const order=row.order.join('-'),two=row.order.slice(0,2).join('-'),pick=state.picks?.get(id),f=state.forecasts?.[id];
     const hits=hitLabels(pick,order),threePop=popularity(row,'trifecta',order),twoPop=popularity(row,'exacta',two);
     const reporters=f?['お茶P '+reporterStatus(f.ocha,order),'Gemi兄 '+reporterStatus(f.gemi,order)].join(' ／ '):'';
-    const signature=JSON.stringify([row.official_confirmed,order,row.trifecta_payout_yen,row.exacta_payout_yen,threePop,twoPop,hits,reporters]);
+    const method=window.OchaPConsensus.methodLabel(row);
+    const signature=JSON.stringify([row.official_confirmed,order,method,row.trifecta_payout_yen,row.exacta_payout_yen,threePop,twoPop,hits,reporters]);
     if(old?.dataset.signature===signature)return;
     const wrap=element('div',undefined,'ochap-header-result');
     wrap.dataset.signature=signature;
@@ -166,6 +167,7 @@
     };
     wrap.append(line((row.official_confirmed===true?'確定':'速報')+' 3連単',row.order,row.trifecta_payout_yen,threePop),
       line('2連単',row.order.slice(0,2),row.exacta_payout_yen,twoPop));
+    wrap.append(element('span','決まり手：'+method));
     if(hits.length){
       const h=element('strong',hits.join(' ／ '));
       h.style.color='#168044';wrap.append(h);
