@@ -159,7 +159,7 @@
     table.append(tbody);wrap.append(table);return wrap;
   }
   let resultsFetchSerial = 0;
-  function validBulletinRow(x) {
+  function validBulletinRow(x,date) {
     if (!x || !Array.isArray(x.order) || x.order.length !== 3 ||
         new Set(x.order).size !== 3 ||
         !x.order.every(n => Number.isInteger(n) && n >= 1 && n <= 6) ||
@@ -167,6 +167,8 @@
     const isOfficialLegacy = x.official_confirmed === true;
     const isApi = x.official_confirmed === false && x.result_status === 'API_REPORTED';
     if (!isOfficialLegacy && !isApi) return false;
+    if(isOfficialLegacy&&(x.official_confirmation_kind!==undefined||x.official_list_evidence!==undefined))
+      return window.OchaPConsensus?.validOfficialListRow?.(x,date)===true;
     const address = isOfficialLegacy ? x.official_result_source_ref : x.result_source_ref;
     try {
       const url = new URL(address);
@@ -199,7 +201,7 @@
     ]);
     if (serial !== resultsFetchSerial || results.hidden) return;
     const entries = data && data.schema_version === '1.0' && data.date === date && Array.isArray(data.races)
-      ? data.races.filter(validBulletinRow) : [];
+      ? data.races.filter(x=>validBulletinRow(x,date)) : [];
     results.setAttribute('aria-busy','false');
     const hasPublishedTickets=forecasts&&Object.values(forecasts).some(x=>x.ocha);
     if(window.OchaPLiveResults?.mount&&hasPublishedTickets){
