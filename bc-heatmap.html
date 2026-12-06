@@ -2,24 +2,82 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>予想成績ヒートマップ｜お茶P新聞</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f8fb;color:#182a43;font:14px/1.55 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:12px}header{border-bottom:2px solid #193450;margin-bottom:14px;padding:12px 0}h1{font-size:1.4rem;margin:8px 0}h2{font-size:1.05rem}a{color:#164f80}section{background:white;border:1px solid #d5dce5;padding:10px;border-radius:8px;margin:12px 0}button,select{font:inherit;color:inherit;border:1px solid #9da9b8;border-radius:5px;background:white;padding:7px}button[aria-pressed=true]{background:#193450;color:white}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #3469bd;outline-offset:2px}.controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.matrix{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:1px;font-variant-numeric:tabular-nums}.matrix th:first-child{width:49px;text-align:left}.matrix th{font-size:11px;white-space:nowrap}.matrix td{padding:0}.cell{width:100%;padding:0;border:0;height:30px;min-height:30px;font-size:11px;border-radius:2px;white-space:nowrap}.cell[aria-current=true]{outline:2px solid #132f58;outline-offset:-2px}.b0{background:#b84545;color:white}.b1{background:#efb6ab;color:#442222}.b2{background:#e9e7df;color:#233349}.b3{background:#9ed3b5;color:#12382a}.b4{background:#217c53;color:white}.muted{background:#e3e6eb;color:#667080}.legend{display:flex;gap:4px;flex-wrap:wrap;font-size:11px;margin:8px 0}.legend span{padding:3px 5px;border-radius:3px}.note{color:#536277;font-size:12px}.detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.detail p{margin:0;background:#f4f6f9;padding:8px}.detail strong{display:block;font-size:1.1rem}.rank{width:100%;border-collapse:collapse}.rank td,.rank th{border-bottom:1px solid #dce2e8;padding:5px;text-align:right}.rank td:first-child,.rank th:first-child{text-align:left}@media(max-width:450px){main{padding:5px}section{padding:5px}.matrix{border-spacing:1px}.matrix th:first-child{width:41px}.matrix th{font-size:9px}.cell{font-size:9px;height:29px;min-height:29px}.controls button{font-size:12px;padding:6px}.note{font-size:11px}}
-</style></head><body><main><header><a href="./index.html">お茶P新聞へ戻る</a><h1>予想成績ヒートマップ</h1><p id="meta" class="note" role="status">正式BC集計を読み込み中…</p></header>
-<section id="panel" hidden><h2>全国24場 × 1〜12R</h2><div class="controls" id="controls"></div><label><input type="checkbox" id="min">10R以上の区分だけ表示</label><div id="legend" class="legend"></div><p class="note">セルの数値は％（サンプル数はR）。タップで実数と分母を確認できます。灰色は未集計またはフィルター対象外。</p><table class="matrix" id="matrix" aria-label="レース場・レース番号別成績"></table></section>
-<section id="details" hidden><h2 id="detailTitle">全国集計</h2><button type="button" id="resetDetail">全国集計に戻る</button><p class="note">初期表示は全国集計。ヒートマップのセルをタップすると、該当する場・Rの詳細に切り替わります。</p><div id="detail" class="detail" aria-live="polite"></div></section><section id="rankpanel" hidden><h2>表示指標の上位10区分（10R以上）</h2><table class="rank" id="rank"></table></section><p class="note">お茶P M0・正式BC第2期の記録に基づく研究用集計。3連単は本線、2連単は本線からの投影。各買い目100円、払戻・返還を回収率に含め、恵まれ等の精度評価対象外は的中率の分母から除外します。過去の成績は将来の成績を保証しません。少数標本・多重比較に注意してください。</p></main>
+.cell{height:auto;min-height:40px;white-space:normal;line-height:1.15}.cell span,.cell small{display:block;overflow-wrap:anywhere}.cell small{font-size:9px;margin-top:2px}.cell.low,.legend .low{background:#edf0f3;color:#36465a;border:1px dashed #a2aebc}.cell.filtered,.legend .filtered{background:#f3f4f6;color:#687585;border:1px dotted #a2aebc}.aggregate{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.aggregate td,.aggregate th{border-bottom:1px solid #dce2e8;text-align:right;padding:3px;overflow-wrap:anywhere}.aggregate th:first-child{text-align:left;width:55px}.aggregate .cell{min-height:32px}.rank{table-layout:fixed}.rank td,.rank th{overflow-wrap:anywhere}@media(max-width:450px){.cell{min-height:36px;font-size:9px}.cell small{font-size:8px}.matrix th:first-child{width:39px}.aggregate{font-size:10px}.aggregate td,.aggregate th{padding:2px}.aggregate th:first-child{width:39px}.rank{font-size:11px}}</style></head><body><main><header><a href="./index.html">お茶P新聞へ戻る</a><h1>予想成績ヒートマップ</h1><p id="meta" class="note" role="status">正式BC集計を読み込み中…</p></header>
+<section id="panel" hidden><h2 id="viewTitle">全国24場 × 1〜12R</h2><div class="controls" id="viewModes" aria-label="集計区分"></div><div class="controls" id="controls" aria-label="指標"></div><label><input type="checkbox" id="min"><span id="minText">評価母数10R以上の区分だけ表示</span></label><div id="legend" class="legend"></div><p class="note">交差表は整数％（小数切捨て）、集約表・詳細は小数1桁切捨て。セル下段は評価母数R（的中率は精度評価対象、回収率・サンプル数は対象R）。淡色は10R未満。—は対象なし／分母0、少は絞込対象外。タップで詳細を確認できます。</p><table class="matrix" id="matrix" aria-label="レース場・レース番号別成績"></table></section>
+<section id="details" hidden><h2 id="detailTitle">全国集計</h2><button type="button" id="resetDetail">全国集計に戻る</button><p class="note">初期表示は全国集計。ヒートマップのセルをタップすると、該当する場・Rの詳細に切り替わります。</p><p id="detailStatus" class="note"></p><div id="detail" class="detail" aria-live="polite"></div></section><section id="rankpanel" hidden><h2>表示指標の上位10区分（評価母数10R以上・参考）</h2><table class="rank" id="rank"></table><p id="rankStatus" class="note"></p></section><p class="note">お茶P M0・正式BC第2期の記録に基づく研究用集計。3連単は本線、2連単は本線からの投影。各買い目100円、払戻・返還を回収率に含め、恵まれ等の精度評価対象外は的中率の分母から除外します。過去の成績は将来の成績を保証しません。少数標本・多重比較に注意してください。10Rは表示上の参考基準であり、優位性の証明ではありません。購入額・払戻は保存集計値を使用し、個別返還内訳・未確認精算件数はこのJSONからは識別できません。</p><p class="note">集計元：おちゃっぴーの正式BCのみ。Gemi兄の新聞参考戦績は別集計であり、このページには混在させません。記者別参考ヒートマップは未提供です。</p></main>
 <script>
-(()=>{'use strict';
-const $=id=>document.getElementById(id),make=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;};
-const metrics={roi:['本線3連単回収率',[50,80,100,150],c=>c.stake_yen?100*c.return_yen/c.stake_yen:null],hit:['本線3連単的中率',[10,20,30,40],c=>rate(c.main_hits,c.accuracy_n)],head:['◎1着率',[30,50,60,80],c=>rate(c.head_hits,c.accuracy_n)],exacta:['本線2連単的中率',[20,35,50,65],c=>rate(c.exacta_hits,c.accuracy_n)],n:['サンプル数',[4,7,10,12],c=>c.n]};
-function rate(a,b){return b?100*a/b:null}
-const fmt=(x,metric,dec=1)=>x===null?'—':metric==='n'?String(x):x.toFixed(dec)+'%';
-const keys=['n','accuracy_n','head_hits','main_hits','exacta_hits','stake_yen','return_yen'];
-let data,metric='roi',selected=null;
-function validate(d){if(d?.schema!=='ochap.public.bc_heatmap.v1'||!Number.isInteger(d.source_revision)||d.venues?.length!==24||!/^\d{4}-\d{2}-\d{2}$/.test(d.period_end))throw Error('集計形式が不正です');let totals=Object.fromEntries(keys.map(k=>[k,0]));d.venues.forEach((v,i)=>{if(v.venue_code!==i+1||typeof v.name!=='string'||v.races?.length!==12)throw Error('場・レース番号が不正です');v.races.forEach((c,j)=>{if(c.race!==j+1||keys.some(k=>!Number.isSafeInteger(c[k])||c[k]<0)||c.accuracy_n>c.n||['head_hits','main_hits','exacta_hits'].some(k=>c[k]>c.accuracy_n))throw Error('集計値が不正です');keys.forEach(k=>totals[k]+=c[k]);});});if(keys.some(k=>totals[k]!==d.totals?.[k]))throw Error('集計総数が一致しません');}
-function render(){const [label,bounds,fn]=metrics[metric];$('controls').replaceChildren(...Object.entries(metrics).map(([k,m])=>{const b=make('button',m[0]);b.type='button';b.setAttribute('aria-pressed',String(k===metric));b.onclick=()=>{metric=k;render()};return b;}));
-$('legend').replaceChildren(...bounds.concat(Infinity).map((x,i)=>{const e=make('span',i===0?'< '+x:i===4?'≥ '+bounds[3]:bounds[i-1]+'〜'+(x-1));e.className='b'+i;return e;}));
-const t=$('matrix'),thead=make('thead'),hr=make('tr'),th=make('th','場名');th.scope='col';hr.append(th);for(let j=1;j<=12;j++){const h=make('th',j+'R');h.scope='col';hr.append(h)}thead.append(hr);const body=make('tbody');
-data.venues.forEach((v,i)=>{const tr=make('tr'),h=make('th',v.name);h.scope='row';tr.append(h);v.races.forEach((c,j)=>{const td=make('td'),value=fn(c),hidden=!c.n||value===null||($('min').checked&&c.n<10);const b=make('button',hidden?'—':metric==='n'?String(value):String(Math.round(value)));b.className='cell '+(hidden?'muted':'b'+bounds.filter(x=>value>=x).length);b.type='button';b.setAttribute('aria-label',v.name+' '+c.race+'R '+label+' '+fmt(value,metric)+'、'+c.n+'R');if(selected?.[0]===i&&selected?.[1]===j)b.setAttribute('aria-current','true');b.onclick=()=>{selected=[i,j];t.querySelector('[aria-current]')?.removeAttribute('aria-current');b.setAttribute('aria-current','true');detail()};td.append(b);tr.append(td)});body.append(tr)});t.replaceChildren(thead,body);detail();
-const rank=$('rank'),top=data.venues.flatMap(v=>v.races.map(c=>({name:v.name,c,value:fn(c)}))).filter(x=>x.c.n>=10&&x.value!==null).sort((a,b)=>b.value-a.value).slice(0,10);const h=make('tr');['場・R','対象','成績'].forEach(s=>h.append(make('th',s)));rank.replaceChildren(h,...top.map(x=>{const tr=make('tr');[x.name+x.c.race+'R',x.c.n+'R',fmt(x.value,metric)].forEach(s=>tr.append(make('td',s)));return tr}));}
-function detail(){const v=selected?data.venues[selected[0]]:null,c=v?v.races[selected[1]]:data.totals;$('detailTitle').textContent=v?v.name+' '+c.race+'R｜区分詳細':'全国集計｜24場・288区分';$('resetDetail').hidden=!selected;const a=[['対象R',c.n+'R'],['精度評価対象',c.accuracy_n+'R'],['◎1着',c.head_hits+'/'+c.accuracy_n+'（'+fmt(rate(c.head_hits,c.accuracy_n),'head')+'）'],['本線3連単的中',c.main_hits+'/'+c.accuracy_n+'（'+fmt(rate(c.main_hits,c.accuracy_n),'hit')+'）'],['本線2連単的中',c.exacta_hits+'/'+c.accuracy_n+'（'+fmt(rate(c.exacta_hits,c.accuracy_n),'exacta')+'）'],['本線回収率',fmt(rate(c.return_yen,c.stake_yen),'roi')],['投資',c.stake_yen.toLocaleString('ja-JP')+'円'],['払戻・返還',c.return_yen.toLocaleString('ja-JP')+'円']];$('detail').replaceChildren(...a.map(([k,v])=>{const p=make('p',k);p.append(make('strong',v));return p}));}
-$('resetDetail').addEventListener('click',()=>{selected=null;$('matrix').querySelector('[aria-current]')?.removeAttribute('aria-current');detail()});$('min').addEventListener('change',render);fetch('./data/bc-heatmap.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(d=>{validate(d);data=d;$('meta').textContent=d.period_start+'〜'+d.period_end+'／正式BC '+d.totals.n.toLocaleString('ja-JP')+'R／revision '+d.source_revision;['panel','details','rankpanel'].forEach(k=>$(k).hidden=false);render()}).catch(e=>{$('meta').textContent='集計を表示できません：'+e.message;['panel','details','rankpanel'].forEach(k=>$(k).hidden=true)});
-})();
+(function boot(document,fetch,api){
+  'use strict';
+  const $=id=>document.getElementById(id),make=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;};
+  const {metrics,denom,value,fmt,band,reason,rows,ranked,validate,meta}=api;
+  const modes={matrix:'場×R',venue:'開催場別',race:'レース番号別'};
+  let data,metric='roi',mode='matrix',selected=null;
+  function btn(label,active,click){const b=make('button',label);b.type='button';b.setAttribute('aria-pressed',String(active));b.onclick=click;return b;}
+  function th(label,scope='col'){const h=make('th',label);h.scope=scope;return h;}
+  function render(){
+    const [label,bounds]=metrics[metric],filtered=$('min').checked,units=metric==='n'?'R':'%';
+    $('viewModes').replaceChildren(...Object.entries(modes).map(([k,l])=>btn(l,k===mode,()=>{mode=k;selected=null;render();})));
+    $('controls').replaceChildren(...Object.entries(metrics).map(([k,m])=>btn(m[0],k===metric,()=>{metric=k;render();})));
+    $('viewTitle').textContent=mode==='matrix'?'全国24場 × 1〜12R':mode==='venue'?'全国24場別集約':'全国1〜12R別集約';
+    $('minText').textContent='評価母数10R以上の区分だけ表示';
+    $('legend').replaceChildren(...bounds.concat(Infinity).map((x,i)=>{const e=make('span',i===0?'< '+x+units:i===4?'≥ '+bounds[3]+units:bounds[i-1]+'以上 '+x+'未満'+units);e.className='b'+i;return e;}));
+    for(const [cls,label] of [['low','淡色：評価母数10R未満'],['muted','—：対象0R・分母0'],['filtered','少：絞込対象外']]){const s=make('span',label);s.className=cls;$('legend').append(s);}
+    const t=$('matrix'),head=make('thead'),hr=make('tr'),body=make('tbody'),entries=rows(data,mode);
+    t.className=mode==='matrix'?'matrix':'aggregate';
+    hr.append(th(mode==='race'?'番号':'場名'));
+    if(mode==='matrix'){for(let r=1;r<=12;r++)hr.append(th(r+'R'));}else for(const l of [label,'対象R','評価母数','投資','払戻・返還'])hr.append(th(l));
+    head.append(hr);
+    function cell(entry){
+      const {c,id}=entry,why=reason(c,metric,filtered),hidden=filtered&&denom(c,metric)<10&&value(c,metric)!==null;
+      const b=make('button');b.type='button';
+      const invalid=value(c,metric)===null;
+      b.className='cell '+(invalid?'muted':hidden?'filtered':'b'+band(c,metric)+(denom(c,metric)<10?' low':''));
+      const visible=invalid?'—':hidden?'少':fmt(c,metric,mode==='matrix'?0:1).replace('%',mode==='matrix'?'':'%');
+      b.append(make('span',visible));
+      if(mode==='matrix')b.append(make('small',denom(c,metric)+'R'));
+      b.setAttribute('aria-label',entry.label+' '+label+' '+(hidden?'絞込対象外':fmt(c,metric))+'、対象 '+c.n+'R、評価母数 '+denom(c,metric)+'R'+(why?'、'+why:''));
+      if(selected?.id===id)b.setAttribute('aria-current','true');
+      b.onclick=()=>{selected=entry;t.querySelector('[aria-current]')?.removeAttribute('aria-current');b.setAttribute('aria-current','true');detail();};
+      const td=make('td');td.append(b);return td;
+    }
+    if(mode==='matrix')for(let i=0;i<24;i++){const tr=make('tr');tr.append(th(data.venues[i].name,'row'));entries.slice(i*12,(i+1)*12).forEach(e=>tr.append(cell(e)));body.append(tr);}
+    else for(const e of entries){const tr=make('tr');tr.append(th(e.label,'row'),cell(e));for(const x of [e.c.n+'R',denom(e.c,metric)+'R',e.c.stake_yen.toLocaleString('ja-JP')+'円',e.c.return_yen.toLocaleString('ja-JP')+'円'])tr.append(make('td',x));body.append(tr);}
+    t.replaceChildren(head,body);detail();
+    const rank=$('rank'),rh=make('tr');['区分','対象','評価母数','成績'].forEach(s=>rh.append(th(s)));
+    const top=ranked(data,mode,metric);rank.replaceChildren(rh,...top.map(e=>{const tr=make('tr');[e.label,e.c.n+'R',denom(e.c,metric)+'R',fmt(e.c,metric)].forEach(s=>tr.append(make('td',s)));return tr;}));
+    $('rankStatus').textContent=top.length?'':'評価母数10R以上の区分はありません。';
+  }
+  function detail(){
+    const c=selected?.c||data.totals,filtered=$('min').checked;
+    $('detailTitle').textContent=selected?selected.label+'｜区分詳細':'全国集計｜24場・288区分';
+    $('resetDetail').hidden=!selected;
+    $('detailStatus').textContent=selected?(reason(c,metric,filtered)||'評価母数10R以上。将来の優位性を示すものではありません。'):'全国集計';
+    const a=[['対象R',c.n+'R'],['精度評価対象',c.accuracy_n+'R'],['◎1着',c.head_hits+'/'+c.accuracy_n+'（'+fmt(c,'head')+'）'],['本線3連単的中',c.main_hits+'/'+c.accuracy_n+'（'+fmt(c,'hit')+'）'],['本線2連単的中',c.exacta_hits+'/'+c.accuracy_n+'（'+fmt(c,'exacta')+'）'],['本線回収率',fmt(c,'roi')],['投資',c.stake_yen.toLocaleString('ja-JP')+'円'],['払戻・返還',c.return_yen.toLocaleString('ja-JP')+'円']];
+    $('detail').replaceChildren(...a.map(([k,v])=>{const p=make('p',k);p.append(make('strong',v));return p;}));
+  }
+  $('resetDetail').addEventListener('click',()=>{selected=null;$('matrix').querySelector('[aria-current]')?.removeAttribute('aria-current');detail();});
+  $('min').addEventListener('change',render);
+  return fetch('./data/bc-heatmap.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(d=>{validate(d);data=d;$('meta').textContent=meta(d);['panel','details','rankpanel'].forEach(k=>$(k).hidden=false);render();}).catch(e=>{$('meta').textContent='集計を表示できません：'+e.message;['panel','details','rankpanel'].forEach(k=>$(k).hidden=true);});
+})(document,fetch,(function core(){
+  const keys=['n','accuracy_n','head_hits','main_hits','exacta_hits','stake_yen','return_yen'];
+  const venues=['桐生','戸田','江戸川','平和島','多摩川','浜名湖','蒲郡','常滑','津','三国','びわこ','住之江','尼崎','鳴門','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村'];
+  const metrics={roi:['本線3連単回収率',[50,80,100,150],'return_yen','stake_yen'],hit:['本線3連単的中率',[10,20,30,40],'main_hits','accuracy_n'],head:['◎1着率',[30,50,60,80],'head_hits','accuracy_n'],exacta:['本線2連単的中率',[20,35,50,65],'exacta_hits','accuracy_n'],n:['サンプル数',[4,7,10,12],'n',null]};
+  const sum=rows=>Object.fromEntries(keys.map(k=>[k,rows.reduce((s,c)=>s+c[k],0)]));
+  const rate=(a,b)=>b?100*a/b:null;
+  const denom=(c,m)=>['roi','n'].includes(m)?c.n:c.accuracy_n;
+  const value=(c,m)=>!c.n?null:m==='n'?c.n:rate(c[metrics[m][2]],c[metrics[m][3]]);
+  // Display truncation and bands use the same exact rational boundary. No rounding a loss to 100%.
+  const fmt=(c,m,dec=1)=>{if(value(c,m)===null)return '—';if(m==='n')return String(c.n);const [, ,a,b]=metrics[m], scale=10**dec;const q=(BigInt(c[a])*100n*BigInt(scale))/BigInt(c[b]);return (Number(q)/scale).toFixed(dec)+'%';};
+  const band=(c,m)=>{if(value(c,m)===null)return null;const [,bounds,a,b]=metrics[m];return bounds.filter(x=>m==='n'?c.n>=x:BigInt(c[a])*100n>=BigInt(x)*BigInt(c[b])).length;};
+  const reason=(c,m,filter)=>!c.n?'対象0R':value(c,m)===null?(m==='roi'?'購入額0円':'精度評価対象0R'):filter&&denom(c,m)<10?'10R未満・絞込対象外':denom(c,m)<10?'少数標本（10R未満）':'';
+  const rows=(d,mode)=>mode==='venue'?d.venues.map(v=>({id:'v'+v.venue_code,label:v.name,c:sum(v.races)})):mode==='race'?Array.from({length:12},(_,i)=>({id:'r'+(i+1),label:(i+1)+'R',c:sum(d.venues.map(v=>v.races[i]))})):d.venues.flatMap(v=>v.races.map(c=>({id:'v'+v.venue_code+'r'+c.race,label:v.name+' '+c.race+'R',c})));
+  const ranked=(d,mode,m)=>rows(d,mode).filter(x=>denom(x.c,m)>=10&&value(x.c,m)!==null).sort((a,b)=>value(b.c,m)-value(a.c,m)||a.id.localeCompare(b.id)).slice(0,10);
+  function validate(d){
+    if(d?.schema!=='ochap.public.bc_heatmap.v1'||d.scope!=='ocha_M0_formal_period2'||!Number.isInteger(d.source_revision)||d.venues?.length!==24||![d.period_start,d.period_end].every(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x))||d.period_start>d.period_end)throw Error('集計形式・対象範囲が不正です');
+    d.venues.forEach((v,i)=>{if(v.venue_code!==i+1||v.name!==venues[i]||v.races?.length!==12)throw Error('場・レース番号が不正です');v.races.forEach((c,j)=>{if(c.race!==j+1||keys.some(k=>!Number.isSafeInteger(c[k])||c[k]<0)||c.accuracy_n>c.n||['head_hits','main_hits','exacta_hits'].some(k=>c[k]>c.accuracy_n)||(!c.n&&keys.some(k=>c[k]!==0))||(!c.stake_yen&&c.return_yen))throw Error('集計値が不正です');});});
+    const t=sum(d.venues.flatMap(v=>v.races));if(keys.some(k=>!Number.isSafeInteger(t[k])||t[k]!==d.totals?.[k]))throw Error('集計総数が一致しません');
+  }
+  function meta(d){const stamp=typeof d.updated_at==='string'&&/(?:Z|[+-]\d{2}:\d{2})$/.test(d.updated_at)&&Number.isFinite(Date.parse(d.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'short',timeStyle:'short'}).format(new Date(d.updated_at))+' JST':'未提供';return d.period_start+'〜'+d.period_end+'／正式BC '+d.totals.n.toLocaleString('ja-JP')+'R／revision '+d.source_revision+'／集計更新日時：'+stamp;}
+  return {keys,metrics,sum,rate,denom,value,fmt,band,reason,rows,ranked,validate,meta};
+})());
 </script></body></html>
