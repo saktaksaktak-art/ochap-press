@@ -87,9 +87,9 @@ def validate(payload):
             else:
                 require(grade is None, f"{label}/{key}: unverified scenario grade")
             main_bets = f.get("main_bets", [])
-            require(isinstance(main_bets, list) and len(main_bets) == 3,
-                    f"{label}/{key}: main bets not 3")
-            require(all(TRIFECTA.fullmatch(str(v)) and len(set(str(v).split("-"))) == 3 for v in main_bets),
+            require(isinstance(main_bets, list) and len(main_bets) in (3, 4),
+                    f"{label}/{key}: main bets not 3 or 4")
+            require(len(set(map(str, main_bets))) == len(main_bets) and all(TRIFECTA.fullmatch(str(v)) and len(set(str(v).split("-"))) == 3 for v in main_bets),
                     f"{label}/{key}: invalid main bets")
     return len(records)
 
