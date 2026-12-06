@@ -431,7 +431,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     # The old 11/01 edition has no data-deadline attributes; read its printed JST times.
     legacy=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,timezone_id="Asia/Tokyo")
     legacy.goto(url+"2026-11-01")
-    expect(legacy.locator("#cards > article[id]")).to_have_count(168)
+    expect(legacy.locator('main > article[id^="v"]')).to_have_count(168, timeout=15000)
     rows=json.loads((ROOT/"data/public-results/2026-11-01.json").read_text())["races"]
     official=[r for r in rows if r.get("official_confirmed") is True]
     assert len(official)==42
