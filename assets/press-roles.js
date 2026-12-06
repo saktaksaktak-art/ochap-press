@@ -683,7 +683,129 @@
     if(which==='results')showResults();if(which==='versus')showComparison();
     const current=new URL(location.href);if(which==='forecast')current.searchParams.delete('view');else current.searchParams.set('view',which);
     if(location.protocol==='http:' || location.protocol==='https:') history.replaceState(null,'',current.pathname+current.search+current.hash);
+    updateClosingSoon();
   }
+
+  // Today's frozen race headings already contain official closing timestamps.
+  // Reader-only list: no extra requests, new schedules or forecast writes.
+  const closingSoonWindow=15*60*1000;
+  const closingSoonLimit=5;
+  const closingToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'})
+    .formatToParts(new Date()).reduce((out,part)=>(out[part.type]=part.value,out),{});
+  let closingSoon=null,closingPicks=null,closingSignature='';
+  function upcomingRaces(now=Date.now()){
+    const rows=[],seen=new Set();
+    for(const article of document.querySelectorAll('article[id^="v"][data-deadline]')){
+      const id=article.id,raw=article.dataset.deadline;
+      if(!/^v(?:[1-9]|1[0-9]|2[0-4])-r(?:[1-9]|1[0-2])$/.test(id)||seen.has(id)||
+        !/(?:Z|[+-]\d{2}:\d{2})$/.test(raw||''))continue;
+      const deadline=Date.parse(raw);
+      if(!Number.isFinite(deadline)||deadline<=now||deadline-now>closingSoonWindow||
+        new Date(deadline+9*3600000).toISOString().slice(0,10)!==issueDate)continue;
+      const title=article.querySelector(':scope > .race-head h2')?.textContent.match(/^(.+?)\s+(\d{1,2})R\b/);
+      if(!title||Number(title[2])!==Number(id.split('-r')[1]))continue;
+      seen.add(id);
+      const pick=closingPicks?.get(id);
+      const tags=[];
+      if(pick?.special_teppan?.length)tags.push('スーパー鉄板');
+      if(pick?.special_iron?.length)tags.push('鉄板');
+      if(pick?.special_myoumi?.length)tags.push('特選');
+      rows.push({id,title:title[1]+' '+title[2]+'R',deadline,minutes:Math.ceil((deadline-now)/60000),tags});
+    }
+    return rows.sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id,undefined,{numeric:true}));
+  }
+  function updateClosingSoon(){
+    if(!closingSoon)return;
+    const d=closingToday(),today=d.year+'-'+d.month+'-'+d.day;
+    const forecastActive=controls.forecast.getAttribute('aria-pressed')==='true';
+    closingSoon.hidden=today!==issueDate||!forecastActive;
+    if(closingSoon.hidden)return;
+    const rows=upcomingRaces();
+    // Do not leave an empty box when no race closes within 15 minutes.
+    closingSoon.hidden=rows.length===0;
+    if(closingSoon.hidden)return;
+    const signature=JSON.stringify(rows.map(r=>[r.id,r.minutes,r.tags]));
+    if(signature===closingSignature)return;
+    closingSignature=signature;
+    const wasOpen=closingSoon.querySelector('details')?.open===true;
+    const heading=document.createElement('h2');
+    heading.textContent='まもなく締切';
+    heading.style.cssText='font:700 14px/1.4 system-ui,sans-serif;margin:0 0 3px;color:#193e69';
+    const caption=document.createElement('span');
+    caption.textContent='　15分以内・'+rows.length+'R';
+    caption.style.cssText='font:500 11px/1.4 system-ui,sans-serif;color:#526477';
+    heading.append(caption);
+    const list=document.createElement('div');
+    list.style.cssText='display:grid;gap:2px;min-width:0';
+    for(const row of rows.slice(0,closingSoonLimit)){
+      const btn=document.createElement('button');
+      btn.type='button';btn.dataset.raceId=row.id;
+      btn.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;width:100%;text-align:left;font:600 13px/1.4 system-ui,sans-serif;padding:5px 3px;border:0;border-top:1px solid #dce4ee;background:transparent;color:#193e69;cursor:pointer';
+      const left=document.createElement('span');
+      left.textContent='あと'+row.minutes+'分';
+      left.style.cssText='flex:0 0 70px;font-weight:700;color:'+(row.minutes<=3?'#a52323':'#526477');
+      const name=document.createElement('strong');name.textContent=row.title;
+      const time=document.createElement('span');
+      time.textContent=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(row.deadline);
+      time.style.cssText='color:#526477;font-size:11px;font-weight:500';
+      btn.append(left,name,time);
+      if(row.tags.length){
+        const tag=document.createElement('span');tag.textContent=row.tags.join('・');
+        tag.style.cssText='font-size:11px;color:#17613e;overflow-wrap:anywhere';
+        btn.append(tag);
+      }
+      const arrow=document.createElement('span');arrow.textContent='›';arrow.style.marginLeft='auto';btn.append(arrow);
+      btn.addEventListener('click',()=>{
+        if(row.deadline<=Date.now()){updateClosingSoon();return;}
+        const filter=document.querySelector('#ochap-settle-controls select[aria-label="結果で絞り込み"]');
+        if(filter&&filter.value!=='all'&&filter.value!=='open'){
+          filter.value='all';filter.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        jumpToForecast(row.id);
+      });
+      list.append(btn);
+    }
+    if(rows.length>closingSoonLimit){
+      const more=document.createElement('details');more.open=wasOpen;
+      const summary=document.createElement('summary');
+      summary.textContent='ほか '+(rows.length-closingSoonLimit)+'R';
+      more.append(summary);
+      // All rows remain accessible using the same selection and navigation.
+      const extra=document.createElement('div');
+      for(const row of rows.slice(closingSoonLimit)){
+        const b=document.createElement('button');
+        b.type='button';b.dataset.raceId=row.id;
+        b.textContent='あと'+row.minutes+'分　'+row.title+(row.tags.length?'　'+row.tags.join('・'):'');
+        b.style.cssText='display:block;width:100%;text-align:left;padding:5px;border:0;background:transparent;color:#193e69;font-size:12px';
+        b.addEventListener('click',()=>{
+          if(row.deadline<=Date.now()){updateClosingSoon();return;}
+          const filter=document.querySelector('#ochap-settle-controls select[aria-label="結果で絞り込み"]');
+          if(filter&&filter.value!=='all'&&filter.value!=='open'){
+            filter.value='all';filter.dispatchEvent(new Event('change',{bubbles:true}));
+          }
+          jumpToForecast(row.id);
+        });
+        extra.append(b);
+      }
+      more.append(extra);list.append(more);
+    }
+    closingSoon.replaceChildren(heading,list);
+  }
+  function mountClosingSoon(){
+    const d=closingToday();
+    if(d.year+'-'+d.month+'-'+d.day!==issueDate)return;
+    closingSoon=document.createElement('section');
+    closingSoon.id='ochap-closing-soon';
+    closingSoon.setAttribute('aria-label','まもなく締切');
+    closingSoon.style.cssText='margin:7px auto;padding:7px 10px;box-sizing:border-box;max-width:680px;width:calc(100% - 18px);border:1px solid #bdcce0;border-radius:7px;background:#f4f7fb;color:#193e69';
+    closingSoon.hidden=true;
+    nav.insertAdjacentElement('afterend',closingSoon);
+    setInterval(()=>{if(!document.hidden)updateClosingSoon();},15000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateClosingSoon();});
+    loadNewspaperSpecial().then(picks=>{closingPicks=picks;updateClosingSoon();});
+  }
+
+  mountClosingSoon();
   const requested=new URL(location.href).searchParams.get('view');
   switchView(controls[requested]?.dataset?.view===requested?requested:'forecast');
 })();
