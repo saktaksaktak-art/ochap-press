@@ -226,7 +226,7 @@
       const over2000 = entries.filter(x => x.trifecta_payout_yen >= 2000).length;
       const methods = {};
       for (const r of entries) {
-        const m = String(r.method || '').trim() || '不明';
+        const m = window.OchaPConsensus?.methodLabel(r) ?? '未取得';
         methods[m] = (methods[m] || 0) + 1;
       }
       const updated = new Date(data.checked_at_jst || '');
@@ -287,7 +287,7 @@
           const outcome=document.createElement('div');
           const order=document.createElement('strong');order.textContent=x.order.join('-');
           const payout=document.createElement('small');payout.textContent=yen(x.trifecta_payout_yen);
-          const method=document.createElement('small');method.textContent=x.method||'—';
+          const method=document.createElement('small');method.textContent='決まり手：'+(window.OchaPConsensus?.methodLabel(x)??'未取得');
           outcome.append(order,payout,method);
           const race=document.createElement('div');race.textContent=x.venue+' '+x.race_no+'R';
           const session=document.createElement('small');session.textContent=sessionLabel[verifiedSession(x)]||'未判定';

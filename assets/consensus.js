@@ -105,6 +105,20 @@
   }
   const boat=n=>Number.isInteger(n)&&n>=1&&n<=6;
   const raceKey=r=>r.venue_code+':'+r.race_no;
+  // Reader presentation only: never infer a technique from the winning boat.
+  const techniques=['逃げ','差し','まくり','まくり差し','抜き','恵まれ'];
+  const methodLabel=row=>techniques.includes(row?.method)?row.method:'未取得';
+  function methodSummary(rows){
+    const counts=new Map();
+    for(const row of rows){if(!row.order)continue;const method=methodLabel(row);counts.set(method,(counts.get(method)||0)+1);}
+    return [...counts].sort((a,b)=>b[1]-a[1]).map(([name,n])=>name+' '+n+'R').join(' ／ ');
+  }
+  function displayMethod(row,bulletin){
+    const own=methodLabel(row.result);
+    if(own!=='未取得')return own;
+    const other=bulletin?.results.get(raceKey(row));
+    return other&&JSON.stringify(other.order)===JSON.stringify(row.result?.order)?methodLabel(other):'未取得';
+  }
   function eligibleRaces(data,issue){
     const cutoff=referenceCutoff(data,issue);
     const late=new Set(issue?.post_deadline_reference_races||[]);
@@ -253,7 +267,7 @@
     ]);
     if(mounted.get(root)!==state)return;
     let issue=manifest?.issues?.find(x=>x.date===date);
-    let live=null,latestCheck=-Infinity,latestResults,fetching=false;
+    let live=null,latestCheck=-Infinity,latestResults,fetching=false,methodBulletin=null;
     let kind=new URL(location.href).searchParams.get('bet')==='2'?2:3,venue='',status='',page=0;
     function render(){
       const races=live||data.races;
@@ -299,6 +313,7 @@
           const resultLine=element('div',undefined,'public-note');
           const prefix=ticketKey(kind),pop=r.result[prefix+'_popularity'];
           resultLine.append(element('span','結果 '+label[kind]+' '),ticketList([r.result.order.slice(0,kind).join('-')]),element('span',yen(r.result[prefix+'_payout_yen'])+' ／ '+(Number.isInteger(pop)&&pop>0?pop+'番人気':'人気未取得')));
+          resultLine.append(element('span','決まり手：'+displayMethod(r,methodBulletin)));
           c.append(resultLine);
         }
         c.append(element('p','共通 '+r[key].length+'点','public-note'),ticketList(r[key]));
@@ -331,7 +346,17 @@
       [['前へ',-1,page===0],['次へ',1,(page+1)*12>=rows.length]].forEach(([n,delta,disabled])=>{const b=element('button',n);b.type='button';b.disabled=disabled;b.onclick=()=>{page+=delta;render();root.querySelector('.consensus-races')?.scrollIntoView({block:'start'});};pagination.append(b);});root.append(pagination);
     }
     render();
-    if(!emptySnapshot)return;
+    if(!emptySnapshot){
+      // Older saved comparisons may omit method; read the same dated public result
+      // only for display and only when a stored result lacks a valid method.
+      if(data.races.some(r=>r.result&&methodLabel(r.result)==='未取得')){
+        try{
+          const feed=await getJSON('./data/public-results/'+date+'.json');
+          if(mounted.get(root)===state){methodBulletin=readBulletin(feed,date);if(methodBulletin)render();}
+        }catch(_){/* Missing technique stays unknown. */}
+      }
+      return;
+    }
     state.refresh=async()=>{
       if(fetching)return;
       fetching=true;
@@ -363,6 +388,6 @@
     }
     await state.refresh();
   }
-  window.OchaPConsensus={mount,ticketRoles,attachLiveResults,liveMetrics,readBulletin,validOfficialListRow,eligibleRaces,normalizePublishedData,isUnverifiedComparison,comparisonStatus};
+  window.OchaPConsensus={mount,ticketRoles,attachLiveResults,liveMetrics,readBulletin,validOfficialListRow,eligibleRaces,normalizePublishedData,isUnverifiedComparison,comparisonStatus,methodLabel,methodSummary,displayMethod};
 })();
 

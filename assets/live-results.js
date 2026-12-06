@@ -13,6 +13,7 @@
   const session=r=>r.session_verified===true?({morning:'morning',day:'day',night:'night','モーニング':'morning','デイ':'day','ナイター':'night'})[r.session]||'unknown':'unknown';
   const boat=n=>'<span class="lr-boat lr-b'+Number(n)+'">'+Number(n)+'</span>';
   const order=r=>r.order ? '<span class="lr-order">'+r.order.map(boat).join('')+'</span>' : '<span class="lr-muted">結果待ち</span>';
+  const methodLine=r=>r.order?'<small>決まり手：'+esc(window.OchaPConsensus?.methodLabel(r)??'未取得')+'</small>':'';
   const selectedAuthors=state=>authors.filter(([id])=>state.author==='both'||state.author===id);
   function select(name,label,options,value){
     return '<label class="lr-filter"><span>'+label+'</span><select data-filter="'+name+'" aria-label="'+label+'">'+options.map(([id,text])=>'<option value="'+esc(id)+'"'+(id===value?' selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>';
@@ -116,7 +117,7 @@
         '<div class="lr-special-grid">'+cards+'</div></section>';
     }
     function compactTable(rs){
-      return '<div class="lr-compact"><table><colgroup><col class="lr-col-race"><col class="lr-col-order"><col class="lr-col-pay"><col class="lr-col-author"></colgroup><thead><tr><th>場・R</th><th>出目</th><th>払戻</th><th>的中記者</th></tr></thead><tbody>'+rs.map(r=>'<tr><td>'+esc(r.venue)+'<b>'+r.race_no+'R</b></td><td>'+order(r)+'</td><td class="lr-payout">'+yen(r.trifecta_payout_yen)+'</td><td>'+reporterLines(r,forecasts,state,true)+specialMarks(r)+'</td></tr>').join('')+'</tbody></table></div>';
+      return '<div class="lr-compact"><table><colgroup><col class="lr-col-race"><col class="lr-col-order"><col class="lr-col-pay"><col class="lr-col-author"></colgroup><thead><tr><th>場・R</th><th>出目</th><th>払戻</th><th>的中記者</th></tr></thead><tbody>'+rs.map(r=>'<tr><td>'+esc(r.venue)+'<b>'+r.race_no+'R</b></td><td>'+order(r)+methodLine(r)+'</td><td class="lr-payout">'+yen(r.trifecta_payout_yen)+'</td><td>'+reporterLines(r,forecasts,state,true)+specialMarks(r)+'</td></tr>').join('')+'</tbody></table></div>';
     }
     function raceCards(rs){
       return '<div class="lr-races">'+rs.map(r=>{
@@ -128,7 +129,7 @@
           const s=r.order?score([r],a,state.group):null;
           return '<div class="lr-pick-detail lr-'+a+'"><h4>'+label+'</h4>'+list+(s?.financeN?'<p>投資 '+yen(s.stake)+' ／ 払戻 '+yen(s.payout)+' ／ 収支 <b class="'+(s.profit>=0?'lr-positive':'lr-negative')+'">'+signed(s.profit)+'</b></p>':'')+'</div>';
         }).join('');
-        return '<article class="lr-race"><details class="lr-race-expand"><summary class="lr-race-top"><span><strong>'+esc(r.venue)+' '+r.race_no+'R</strong>'+(r.closing_time?'<small>締切 '+esc(r.closing_time)+'</small>':'')+'</span><span>'+order(r)+(r.method?'<small>'+esc(r.method)+'</small>':'')+'</span><span class="lr-payout">'+(r.order?yen(r.trifecta_payout_yen):'—')+'<small>3連単・100円</small></span></summary><div class="lr-race-reporters">'+checks+'</div><details><summary>掲載買い目・このRの収支</summary>'+details+'</details></details>'+specialMarks(r)+'</article>';
+        return '<article class="lr-race"><details class="lr-race-expand"><summary class="lr-race-top"><span><strong>'+esc(r.venue)+' '+r.race_no+'R</strong>'+(r.closing_time?'<small>締切 '+esc(r.closing_time)+'</small>':'')+'</span><span>'+order(r)+methodLine(r)+'</span><span class="lr-payout">'+(r.order?yen(r.trifecta_payout_yen):'—')+'<small>3連単・100円</small></span></summary><div class="lr-race-reporters">'+checks+'</div><details><summary>掲載買い目・このRの収支</summary>'+details+'</details></details>'+specialMarks(r)+'</article>';
       }).join('')+'</div>';
     }
     function pagination(total){
@@ -155,6 +156,7 @@
       const scoped=filtered(),finished=scoped.filter(r=>r.order),who=authorsNow();
       const stats=Object.fromEntries(who.map(([a])=>[a,score(finished,a,'main','three')]));
       const schedule=scoped.length;
+      const methodSummary=window.OchaPConsensus?.methodSummary(finished)||'';
       let time='';const d=new Date(updatedAt||'');
       if(Number.isFinite(d.getTime()))time=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}).format(d);
       const filters=select('venue','開催場',[['all','全国・全場'],...availableVenues.map(v=>[v,v])],state.venue)+select('group','予想区分',[['all','全区分'],...groups.filter(([g])=>g!=='all')],state.group);
@@ -189,6 +191,7 @@
       }
       const financeHost=host.querySelector('.lr-finance-overview');
       const summaryDrawer=drawer('bulletin-summary','速報の集計・平買い収支',summaryGrid);
+      if(methodSummary){const methods=document.createElement('p');methods.className='lr-caption';methods.textContent='決まり手（結果取得 '+finished.length+'R）：'+methodSummary;summaryDrawer.append(methods);}
       summaryDrawer.append(financeHost);
       const jumpLinks=dashboard.querySelector('.lr-jumps');
       // The persistent Page Jump menu already offers the same destinations.
