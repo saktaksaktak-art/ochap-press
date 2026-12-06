@@ -221,7 +221,9 @@
       nav.prepend(caption);
     }
     const title=(venue.value==='all'?'全国表示中・番号の移動先：':'')+venueName+'｜レース状況';
-    const legend='★ 特選　鉄 鉄板　🎯 スーパー鉄板 ／ 的中＝記者の3連単的中';
+    const legend=activeDate>='2026-12-04'
+      ?'★ 特選　🎯 スーパー鉄板 ／ 的中＝記者の3連単的中'
+      :'★ 特選　鉄 鉄板　🎯 スーパー鉄板 ／ 的中＝記者の3連単的中';
     if(caption.dataset.venueLabel!==title){
       caption.dataset.venueLabel=title;
       const label=create('span','',title);label.style.display='block';
