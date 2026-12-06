@@ -28,6 +28,7 @@ jobs:
           node scripts/test_hit_reporters.js
           node scripts/test_consensus_categories.js
           node scripts/test_special_races.js
+          node scripts/test_cancellation_reader.js
           node --test tests/test_press_publisher_timing.cjs
           python3 scripts/check_published_ticket_loading.py
           python3 scripts/check_public_editorial.py

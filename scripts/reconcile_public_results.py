@@ -7,6 +7,7 @@ import argparse,json,re
 from datetime import datetime
 from pathlib import Path
 from popularity_enrichment import FIELDS as POPULARITY_FIELDS, official_url
+from public_cancellations import validated as validated_cancellations
 
 SOURCE_RE=re.compile(r'^https://www\.boatrace\.jp/owpc/pc/race/raceresult\?')
 API_RE=re.compile(r'^https://boatraceopenapi\.github\.io/api/v1/\d{4}/\d{8}\.json$')
@@ -100,11 +101,15 @@ def checked(payload):
         key=(venue,no)
         if key in rows:raise ValueError('Duplicate race key')
         rows[key]=r
+    validated_cancellations(payload)
     return day,rows
 
 def merge(current, proposed):
     new_day,new_rows=checked(proposed)
-    if current is None:return proposed
+    if current is None:
+        cancellations=validated_cancellations(proposed)
+        if not set(cancellations).intersection(new_rows):return proposed
+        return {**proposed,'cancellations':[v for k,v in sorted(cancellations.items()) if k not in new_rows]}
     old_day,old_rows=checked(current)
     if old_day!=new_day:raise ValueError('Cross-date results merge forbidden')
     joined=dict(old_rows)
@@ -139,9 +144,15 @@ def merge(current, proposed):
         else:
             enriched=with_popularity(old,new)
             if enriched!=old:joined[key]=enriched;changes+=1
-    if not changes:return current
+    old_c=validated_cancellations(current)
+    new_c=validated_cancellations(proposed)
+    cancellations={**new_c,**old_c}
+    cancellations={k:v for k,v in cancellations.items() if k not in joined}
+    if not changes and cancellations==old_c:return current
     out=dict(proposed)
     out['races']=[joined[k] for k in sorted(joined)]
+    if cancellations or 'cancellations' in current or 'cancellations' in proposed:
+        out['cancellations']=[cancellations[k] for k in sorted(cancellations)]
     return out
 
 def main():
