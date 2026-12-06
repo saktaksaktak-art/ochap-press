@@ -113,5 +113,29 @@ async function testRefresh(){
   await flush();
   assert.equal(root.children,displayed);
   console.log('PASS: visible tab refreshes, preserves bet selection and retains the latest successful view');
+  const followupRoot=new Element('section');
+  const followupContext={...testContext,window:{},async fetch(path){
+    if(path.includes('/consensus/'))return {ok:true,json:()=>followup};
+    if(path.includes('issue-index'))throw Error('followup does not need the index');
+    return {ok:true,json:()=>({...results,races:results.races.map(r=>({...r,exacta_popularity:3,trifecta_popularity:5}))})};
+  }};
+  vm.runInNewContext(fs.readFileSync('assets/consensus.js','utf8'),followupContext);
+  await followupContext.window.OchaPConsensus.mount(followupRoot,date);
+  assert.match(followupRoot.text,/共通券的中2\/2R/);
+  assert.match(followupRoot.text,/5番人気|3番人気/);
+  console.log('PASS: followup without metrics mounts and displays results');
 }
 testRefresh().catch(error=>{console.error(error);process.exitCode=1;});
+
+// 2026-12-06: followup shape has no metrics/source hashes and different input versions.
+const followup={...data,schema_extension:'ochap.bc.consensus.followup.v1',reference_only:true,input_versions_differ:true,formal_pair_verified:false,metrics:undefined,source_hashes:undefined,races:data.races.map(r=>({...r,input_versions_differ:true}))};
+const daily=attachLiveResults(followup,results,undefined);
+assert.equal(daily[0].reader_result_eligible,true);
+assert.equal(daily[0].reference_timing_eligible,false);
+assert.equal(daily[1].reader_result_eligible,true);
+assert.equal(followup.races[0].result,null);
+assert.equal(liveMetrics(daily,3).hits,2);
+assert.equal(attachLiveResults(followup,{...results,date:'2026-11-15'},undefined),null);
+assert.equal(attachLiveResults(followup,{...results,races:[...results.races,results.races[0]]},undefined)[0].result,null);
+assert.equal(attachLiveResults(followup,{...results,checked_at_jst:time('08:30')},undefined)[0].result,null);
+console.log('PASS: reader-only followup comparison with mismatched inputs and absent metrics');

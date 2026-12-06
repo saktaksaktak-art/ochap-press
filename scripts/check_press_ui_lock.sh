@@ -12,7 +12,7 @@ check() {
     return 1
   fi
 }
-check "index.html" "aa9b4514aac80be188a288dfa7bbaffb56c12456" # 2026-12-06 owner-approved heatmap navigation cache version
+check "index.html" "796f79d8a615175697345a99eb0db2202d9d2087" # 2026-12-06 owner-approved consensus live-results cache version
 check "scripts/render_ochap_frozen.mjs" "3535236ac7dc765a1b685c4bb15a30b08ae9c2ef" # 2026-12-04 owner-approved legacy grade reference table
 check "scripts/reader_methods.mjs" "86fb794cb427ac1a09caabd86c72fb1466a61c72"
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
