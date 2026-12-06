@@ -54,7 +54,11 @@
     try{
       const u=new URL(official?r.official_result_source_ref:r.result_source_ref);
       if(u.protocol!=='https:')return null;
-      if(official && (u.hostname!=='www.boatrace.jp'||u.pathname!=='/owpc/pc/race/raceresult'))return null;
+      if(official){
+        if(r.official_confirmation_kind!==undefined||r.official_list_evidence!==undefined){
+          if(window.OchaPConsensus?.validOfficialListRow?.(r,date)!==true)return null;
+        }else if(u.hostname!=='www.boatrace.jp'||u.pathname!=='/owpc/pc/race/raceresult')return null;
+      }
       if(!official && (u.hostname!=='boatraceopenapi.github.io' ||
         u.pathname!=='/api/v1/'+date.slice(0,4)+'/'+date.replaceAll('-','')+'.json'))return null;
     }catch(_){return null;}
