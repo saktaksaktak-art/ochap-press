@@ -61,16 +61,29 @@ function rateCell(pair, rank=null, displayOverride=null) {
   return '<td'+(rank?' class="method-'+rank.rank+'"':'')+'>'+label+
     (displayOverride ? '<span class="method-muted">'+escape(displayOverride)+'</span>' : value===null?missing:escape(value)+'%')+'</td>';
 }
-function readBaseline(input, issueDate, scope, months) {
+function exactPeriod(issueDate, months) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || ![6,12].includes(months)) return null;
+  const issue=new Date(issueDate+'T00:00:00Z');
+  if (!Number.isFinite(issue.getTime()) || issue.toISOString().slice(0,10)!==issueDate) return null;
+  const end=new Date(issue.getTime()-86400000);
+  const start=new Date(issue.getTime()), dom=start.getUTCDate();
+  start.setUTCDate(1);
+  start.setUTCMonth(start.getUTCMonth()-months);
+  const last=new Date(start.getTime());
+  last.setUTCMonth(last.getUTCMonth()+1);last.setUTCDate(0);
+  start.setUTCDate(Math.min(dom,last.getUTCDate()));
+  return [start.toISOString().slice(0,10),end.toISOString().slice(0,10)];
+}
+export function readBaseline(input, issueDate, scope, months) {
+  const period=exactPeriod(issueDate,months);
   const group = input?.groups?.[scope]?.[months];
   // Dates, source, scope and population must be verified upstream before publication.
   if(input?.schema!==baselineSchema || input.as_of_date!==issueDate ||
      group?.status!=='verified' || group.source!=='official_results' ||
      group.scope!=='national' || group.race_class!==scope || group.period_months!==months ||
      (scope==='sg_g1'&&!exactGrades(group.grades)) ||
-     group.venue_count!==24 || !/^\d{4}-\d{2}-\d{2}$/.test(group.period_start??'') ||
-     !/^\d{4}-\d{2}-\d{2}$/.test(group.period_end??'') || group.period_start>group.period_end ||
-     group.period_end>=issueDate || !Array.isArray(group.courses) ||
+     group.venue_count!==24 || !period || group.period_start!==period[0] ||
+     group.period_end!==period[1] || !Array.isArray(group.courses) ||
      group.courses.length!==6 || group.courses.some((row,i)=>row?.course!==i+1 || !(count(row.sample_count)>0))) return null;
   return group;
 }
@@ -124,4 +137,18 @@ export function renderReaderMethods(race, issueDate, baseline, badge, months=dis
     (grouping?'｜全国平均は公式結果の着順確定艇で集計':'')+'</p>'+
     (ref?'<p class="small">2C逃しの全国参考値は選手別の成績ではありません。1・2コースとも着順が確定した'+
       formatCount(ref.eligible_races)+'レースのうち、1コースが逃げで勝った割合です。</p>':'')+'</div>';
+}
+
+/** Modern archived tables: build only a matching national comparison, never
+ * rehydrate or replace the frozen player rows. Exact caption determines scope
+ * and period; neither venue guesses nor a payload's venue list can override it.
+ */
+export function baselineOnly(caption, issueDate, payload) {
+  const m=/^(全国・全レース区分|全国SG・G1のみ)・直近(6か月|1年)(?:｜全国平均は公式結果の着順確定艇で集計)?$/.exec(String(caption??'').trim());
+  if(!m)return null;
+  const scope=m[1]==='全国SG・G1のみ'?'sg_g1':'all';
+  const months=m[2]==='1年'?12:6;
+  if(scope==='all'&&months!==6)return null;
+  if(!readBaseline(payload,issueDate,scope,months))return null;
+  return renderReaderMethods({boats:[],grade:scope==='sg_g1'?'SG':'IPPAN'},issueDate,payload,()=>'',months);
 }

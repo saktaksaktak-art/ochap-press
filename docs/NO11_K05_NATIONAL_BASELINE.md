@@ -1,0 +1,13 @@
+# No.11-K05 national course benchmark (isolated candidate)
+
+The only saved published benchmark files at the audit were 2026-11-16 and 2026-11-17. Their dates must not be relabelled. A daily issue's six-month window is the calendar date six months earlier through the day before that issue. All 24 venues, official K archives, actual entry course, numeric finish and a unique winner are required by the existing builder. SG and regular G1 are a separate population; no PG1/G2 substitution. The Hiyori 2C escape-rate definition remains unverified; only the existing expressly labelled SG/G1 reference is permitted.
+
+Use existing independently verified saved source bytes only, never a daily roster, player-rate average or recent public result bulletin. The offline candidate tool accepts a JSON manifest (`ochap.saved-official-course-baseline-input.v1`): as_of_date, scope=national, venue_count=24, period_start, period_end, archives keyed by every ISO date in the window, schedules keyed by YYYY-sg / YYYY-g1 for each relevant year (including issue year). Each entry has filename (ISO-date.lzh or YYYY-grade.html), sha256, source (official_results or official_grade_schedule). Independently obtain the manifest SHA from the verified source receipt; do not self-pin an unverified manifest.
+
+```
+python scripts/prepare_saved_national_course_baseline.py SAVED_DIR MANIFEST EXPECTED_MANIFEST_SHA ISSUE_DATE ISOLATED_OUTPUT_DIR
+```
+
+The tool stages verified bytes, calls the existing builder, writes only a new date JSON and reads back its bytes. Missing dates, wrong periods, bad SHA, missing grade schedules and unresolved venue days fail closed. It does not fetch data, change schedules, edit forecasts, publish, or touch historical originals. The existing builder's cancellation whitelist and exclusion policy are unchanged; any unresolved new exception requires independent evidence and separate review. Complete archive availability and real builder output for December 6/7 are not established. Do not manufacture a manifest or reuse November aggregates. A later approved publication may place a verified date JSON at data/course-national/YYYY-MM-DD.json, without rebuilding the frozen article. No production activation or data publication is included in this PR.
+
+Modern frozen tables (after the two legacy benchmark editions) only receive a matching national footer, selected from their existing scope/period caption. Existing player rows, grade course table, reporter forecasts and valid existing footers are not rewritten. Missing or nonmatching benchmark leaves the existing content untouched. Browser fixture and manifest tests are synthetic; the older two real published examples retain their existing regression tests.

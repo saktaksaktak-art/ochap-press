@@ -1,4 +1,4 @@
-import {renderReaderMethods} from '../scripts/reader_methods.mjs?v=2';
+import {renderReaderMethods,baselineOnly} from '../scripts/reader_methods.mjs?v=3';
 
 const day=window.__OCHAP_SELECTED_DATE__;
 const archive=document.getElementById('cards') || document.querySelector('main');
@@ -68,6 +68,23 @@ function gradeTable(original, boats) {
   return table;
 }
 
+function mountModern(methods,payload) {
+  const wrapper=methods.closest('.ochap-method-section');
+  if(!wrapper || methods.tFoot?.querySelector('[data-ochap-baseline-course]'))return;
+  const note=wrapper.querySelector(':scope > p.small');
+  const markup=baselineOnly(clean(note),day,payload);
+  if(!markup)return;
+  const template=document.createElement('template');
+  template.innerHTML=markup;
+  const footer=template.content.querySelector('tfoot');
+  const controls=template.content.querySelector('.ochap-method-controls');
+  const notes=[...template.content.querySelectorAll('p.small')];
+  if(!footer || !controls || !notes.length || !methods.tFoot || !note)return;
+  methods.tFoot.replaceWith(footer);
+  if(!wrapper.querySelector('[data-ochap-baseline-picker]'))note.before(controls);
+  note.replaceWith(...notes);
+}
+
 function mount(payload) {
   for(const article of archive.querySelectorAll('article[data-venue]')){
     const section=[...article.querySelectorAll('details')].find(n=>/^02\s.*決まり手/.test(clean(n.querySelector(':scope > summary'))));
@@ -76,6 +93,11 @@ function mount(payload) {
     const methods=tables.find(t=>t.classList.contains('ochap-method-table') ||
       [...(t.tHead?.rows[0]?.cells??[])].some(h=>clean(h)==='2C逃し'));
     if(!methods)continue;
+    // Keep the two original legacy benchmark editions' existing behavior.
+    // For newer frozen tables never replace player-specific data, even for SG/G1.
+    if(day>'2026-11-17' && methods.classList.contains('ochap-method-table')){
+      mountModern(methods,payload);continue;
+    }
     const fromArchive=methods.classList.contains('ochap-method-table')?null:oldData(methods);
     const gradeHead=[...section.querySelectorAll('h3')].find(h=>clean(h)==='SG/G1コース成績');
     const grade=payload?.sg_g1_venues?.includes(Number(article.dataset.venue))||
