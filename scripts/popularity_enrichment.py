@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Bounded reader-only payout popularity enrichment. Never certifies formal BC."""
 from datetime import datetime
+import json
+import sys
 from html.parser import HTMLParser
 import re
 import time
 import unicodedata
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit, parse_qs
 from zoneinfo import ZoneInfo
 
 JST=ZoneInfo('Asia/Tokyo')
@@ -75,13 +77,56 @@ def parse_popularity(raw, row):
     return out
 
 def fetch_html(url):
-    request=Request(url,headers={'User-Agent':'OchaPPressResults/1.2','Accept':'text/html'})
-    with urlopen(request,timeout=10) as response:
-        if response.status!=200 or response.geturl()!=url:
-            raise ValueError('unexpected official response')
-        raw=response.read(2_000_001)
-    if len(raw)>2_000_000:raise ValueError('official response exceeds budget')
-    return raw
+    # Both official-list and popularity callers share this exact transport.
+    # Observability only: no retries, timing policy, endpoint or exception changes.
+    started=time.monotonic()
+    status=None
+    stage='request'
+    error=None
+    try:
+        request=Request(url,headers={'User-Agent':'OchaPPressResults/1.2','Accept':'text/html'})
+        stage='open'
+        with urlopen(request,timeout=10) as response:
+            status=response.status
+            stage='response_validation'
+            if response.status!=200 or response.geturl()!=url:
+                raise ValueError('unexpected official response')
+            stage='read'
+            raw=response.read(2_000_001)
+        stage='size_validation'
+        if len(raw)>2_000_000:raise ValueError('official response exceeds budget')
+        stage='complete'
+        return raw
+    except Exception as exc:
+        error=exc
+        if isinstance(exc,HTTPError):
+            status=exc.code
+        raise
+    finally:
+        # A diagnostic must never mask an original exception or change a result.
+        # Do not emit response bodies, headers, arbitrary URLs or exception text.
+        try:
+            parsed=urlsplit(url)
+            params=parse_qs(parsed.query)
+            reason=getattr(error,'reason',None)
+            errno=getattr(reason if isinstance(reason,BaseException) else error,'errno',None)
+            event={
+                'event':'official_fetch_diagnostic',
+                'operation':{'resultlist':'official_list','raceresult':'popularity'}.get(parsed.path.rsplit('/',1)[-1],'unknown'),
+                'date':params.get('hd',[None])[0],
+                'venue_code':params.get('jcd',[None])[0],
+                'race_no':params.get('rno',[None])[0],
+                'http_status':status,
+                'exception_type':type(error).__name__ if error is not None else None,
+                'reason_type':type(reason).__name__ if reason is not None else None,
+                'errno':errno if type(errno) is int else None,
+                'stage':stage,
+                'elapsed_ms':round((time.monotonic()-started)*1000),
+                'success':error is None and stage=='complete',
+            }
+            print(json.dumps(event,ensure_ascii=False),file=sys.stderr,flush=True)
+        except Exception:
+            pass
 
 def enrich(payload, fetcher=fetch_html, sleeper=time.sleep, limit=MAX_REQUESTS):
     """At most 12 missing races per existing run; no repeat for unchanged settlement.
