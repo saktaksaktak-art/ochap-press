@@ -398,3 +398,38 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     copy_page.close()
     print("PASS: reporter-specific and combined copy, original editorial folds, attribution, unchanged tab, 320px width")
 
+    # Resume a race from this device without overriding a fresh page or an explicit date.
+    resume=browser.new_page(viewport={"width":320,"height":844},is_mobile=True,has_touch=True,timezone_id="Asia/Tokyo")
+    resume.goto(url+"2026-11-16")
+    key="ochap.reader.last-race.v1"
+    resume.evaluate("(key)=>localStorage.removeItem(key)",key)
+    resume.reload()
+    expect(resume.locator("#ochap-resume-race")).not_to_be_visible()
+    expect(resume.locator("#cards > #v18-r1")).to_be_visible()
+    resume.locator('#venue').select_option("18")
+    resume.locator('.race-links a[data-jump-race="6"]').click()
+    expect(resume.locator("#ochap-resume-race")).to_be_visible()
+    expect(resume.locator("#ochap-resume-race button").first).to_have_text("前回の続き：徳山 6R")
+    assert resume.evaluate("(key)=>JSON.parse(localStorage.getItem(key)).id",key)=="v18-r6"
+    resume.reload()
+    expect(resume.locator("#ochap-resume-race button").first).to_have_text("前回の続き：徳山 6R")
+    resume.locator("#ochap-resume-race button").first.click()
+    expect(resume.locator("#v18-r6")).to_be_visible()
+    assert resume.evaluate("location.hash")=="#v18-r6"
+    resume.goto(url+"2026-11-15")
+    expect(resume.locator("#ochap-resume-race button").first).to_have_text("前回の続き：11/16 徳山 6R")
+    assert "date=2026-11-15" in resume.url
+    resume.locator("#ochap-resume-race button").first.click()
+    expect(resume.locator("#v18-r6")).to_be_visible()
+    assert "date=2026-11-16" in resume.url and resume.evaluate("location.hash")=="#v18-r6"
+    resume.get_by_role("button",name="特選レース",exact=True).click()
+    expect(resume.locator("#ochap-resume-race")).not_to_be_visible()
+    resume.get_by_role("button",name="予想",exact=True).click()
+    expect(resume.locator("#ochap-resume-race")).to_be_visible()
+    assert resume.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    resume.get_by_role("button",name="前回閲覧レースの記録を消す").click()
+    expect(resume.locator("#ochap-resume-race")).not_to_be_visible()
+    assert resume.evaluate("(key)=>localStorage.getItem(key)",key) is None
+    resume.close()
+    print("PASS: device-local resume, same/cross-date navigation, explicit date retained, clear, tab scope and 320px width")
+
