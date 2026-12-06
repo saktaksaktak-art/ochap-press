@@ -85,7 +85,106 @@
     return races.length?{schema_version:'ochap.public.consensus.v1',edition:'M0',date,races}:null;
   }
 
+
+  // Reference result header: no writes to frozen forecasts or formal BC.
+  let headerState=null, headerTimer=null;
+  const resultYen=n=>Number.isInteger(n)&&n>=100?n.toLocaleString('ja-JP')+'円':'—円';
+  function popularity(row,kind,order){
+    const entry=row.api_result?.payouts?.[kind]?.find?.(x=>x.combination===order);
+    const values=[row[kind+'_popularity'],row[kind+'_popularity_rank'],entry?.popularity,entry?.popularity_rank,entry?.label];
+    for(const v of values){
+      const match=String(v??'').trim().match(/^([1-9][0-9]{0,2})(?:番人気)?$/);
+      if(match&&Number(match[1])<=(kind==='trifecta'?120:30))return match[1]+'番人気';
+    }
+    return '人気—';
+  }
+  function hitLabels(pick,order){
+    if(!pick||!validTicket(order))return [];
+    const definitions=[['special_myoumi','特選的中'],['special_iron','鉄板的中'],['special_teppan','スーパー鉄板的中']];
+    return definitions.filter(([key])=>Array.isArray(pick[key])&&pick[key].includes(order)).map(([,label])=>label);
+  }
+  function reporterStatus(f,order){
+    if(!f)return '予想未取得';
+    const tickets=['main','reverse','navi'].flatMap(k=>Array.isArray(f[k])?f[k].filter(validTicket):[]);
+    return !tickets.length?'予想未取得':tickets.includes(order)?'的中':'不的中';
+  }
+  function coloredOrder(boats){
+    const out=element('span',undefined,'ochap-ticket-color');
+    boats.forEach((n,i)=>{
+      if(i)out.append(document.createTextNode('-'));
+      const b=element('span',String(n),'ochap-ticket-boat oc-b'+n);
+      Object.assign(b.style,{minWidth:'18px',height:'20px',fontSize:'12px',padding:'0 2px'});
+      out.append(b);
+    });
+    return out;
+  }
+  function decorateResult(host,id,deadline,venue){
+    const state=headerState;
+    if(!host||!state)return;
+    const old=host.querySelector(':scope > .ochap-header-result');
+    const match=id?.match(/^v(\d+)-r(\d+)$/),row=match&&state.bulletin?.results.get(match[1]+':'+match[2]);
+    if(!row||!validTicket(row.order?.join('-'))||row.venue!==venue||
+       !(Date.parse(deadline)<state.bulletin.checkedAt)){
+      old?.remove();return;
+    }
+    const order=row.order.join('-'),two=row.order.slice(0,2).join('-'),pick=state.picks?.get(id),f=state.forecasts?.[id];
+    const hits=hitLabels(pick,order),threePop=popularity(row,'trifecta',order),twoPop=popularity(row,'exacta',two);
+    const reporters=f?['お茶P '+reporterStatus(f.ocha,order),'Gemi兄 '+reporterStatus(f.gemi,order)].join(' ／ '):'';
+    const signature=JSON.stringify([row.official_confirmed,order,row.trifecta_payout_yen,row.exacta_payout_yen,threePop,twoPop,hits,reporters]);
+    if(old?.dataset.signature===signature)return;
+    const wrap=element('div',undefined,'ochap-header-result');
+    wrap.dataset.signature=signature;
+    Object.assign(wrap.style,{fontSize:'12px',lineHeight:'1.5',fontWeight:'500',marginTop:'4px',display:'flex',flexDirection:'column',gap:'2px',maxWidth:'100%'});
+    const line=(label,boats,amount,pop)=>{
+      const node=element('div');
+      Object.assign(node.style,{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'4px'});
+      node.append(element('strong',label),coloredOrder(boats),element('span',resultYen(amount)+'（'+pop+'）'));
+      return node;
+    };
+    wrap.append(line((row.official_confirmed===true?'確定':'速報')+' 3連単',row.order,row.trifecta_payout_yen,threePop),
+      line('2連単',row.order.slice(0,2),row.exacta_payout_yen,twoPop));
+    if(hits.length){
+      const h=element('strong',hits.join(' ／ '));
+      h.style.color='#168044';wrap.append(h);
+    }
+    if(reporters)wrap.append(element('span',reporters));
+    if(old)old.replaceWith(wrap);else host.append(wrap);
+  }
+  function refreshResultHeaders(){
+    if(!headerState||headerState.date!==window.__OCHAP_SELECTED_DATE__)return;
+    for(const article of document.querySelectorAll('article[id]')){
+      const heading=article.querySelector(':scope > .race-head h2');
+      const title=heading?.textContent.match(/^(.+?)\s+(\d+)R/);
+      if(title)decorateResult(article.querySelector(':scope > .race-head'),article.id,article.dataset.deadline,title[1].replace(/^注目\s*/,''));
+    }
+    for(const card of document.querySelectorAll('.special-card[data-race-id]')){
+      const pick=headerState.picks?.get(card.dataset.raceId);
+      if(pick)decorateResult(card.querySelector('.special-card-head'),pick.race_id,pick.deadline,pick.venue);
+    }
+  }
+  function startResultHeaders(date,forecasts){
+    if(typeof document==='undefined'||date!==window.__OCHAP_SELECTED_DATE__)return;
+    if(headerState?.date===date){if(forecasts)headerState.forecasts=forecasts;return;}
+    const state=headerState={date,forecasts,picks:null,bulletin:null,loading:false};
+    const update=async()=>{
+      if(state.loading||document.visibilityState==='hidden')return;
+      state.loading=true;
+      try{
+        const response=await fetch('./data/public-results/'+date+'.json',{cache:'no-store'});
+        if(!response.ok)return;
+        const bulletin=window.OchaPConsensus.readBulletin(await response.json(),date);
+        if(headerState!==state||!bulletin||bulletin.checkedAt<(state.bulletin?.checkedAt??-Infinity))return;
+        state.bulletin=bulletin;refreshResultHeaders();
+      }catch(_){/* Retain the previous validated result on transient failure. */}
+      finally{state.loading=false;}
+    };
+    update();
+    if(headerTimer!==null)clearInterval(headerTimer);
+    if(jstDay(new Date())===date)headerTimer=setInterval(update,90000);
+  }
+
   function load(date,issue,forecasts){
+    startResultHeaders(date,forecasts);
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||issue?.date!==date||!window.OchaPConsensus?.eligibleRaces)
       return Promise.resolve(null);
     if(!cache.has(date)){
@@ -101,7 +200,9 @@
     return cache.get(date).then(data=>{
       const source=data?.schema_version==='ochap.public.consensus.v1'&&data.date===date&&data.edition==='M0'&&Array.isArray(data.races)
         ?data:fromPublishedForecasts(date,issue,forecasts);
-      return source?select(source,issue,forecasts):null;
+      const picks=source?select(source,issue,forecasts):null;
+      if(headerState?.date===date){headerState.picks=picks;refreshResultHeaders();}
+      return picks;
     });
   }
 
@@ -222,6 +323,7 @@
         });
         card.append(link);
         list.append(card);
+        decorateResult(head,pick.race_id,pick.deadline,pick.venue);
       }
       if(!shown.length)list.append(element('p',isToday&&matching.length&&!closedToggle.checked
         ?'未締切の特選レースはありません。「締切済みも表示」で確認できます。'
@@ -243,5 +345,5 @@
     }
   }
 
-  window.OchaPSpecial=Object.freeze({load,select,score,activeTypes,tagForecastCards,mount,labels});
+  window.OchaPSpecial=Object.freeze({load,select,score,activeTypes,tagForecastCards,mount,labels,popularity,hitLabels,reporterStatus});
 })();
