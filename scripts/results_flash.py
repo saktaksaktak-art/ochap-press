@@ -16,6 +16,7 @@ from urllib.error import HTTPError
 
 from publish_public_results import fetch, unified_v1_results, JST
 from reconcile_public_results import checked, merge, RESULT_FIELDS
+from popularity_enrichment import enrich
 
 PUBLIC_BASE = 'https://saktaksaktak-art.github.io/ochap-press'
 
@@ -191,6 +192,13 @@ def main():
     try:
         old, result, changed = acquire(day, path)
         state.update(fetch_succeeded=True, last_checked_at_jst=stamp())
+        if result is not None:
+            # acquire can return the same object as old on no change. Isolate enrichment.
+            result=json.loads(json.dumps(result))
+            result,added,requests=enrich(result)
+            checked(result)
+            changed=changed or added>0
+            state.update(popularity_added=added,popularity_requests=requests)
         if result is None:
             state.update(json_save_succeeded=True, publication_status='NO_SETTLED_RESULTS')
         else:
