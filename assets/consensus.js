@@ -43,7 +43,7 @@
   }
   function resultStatus(r,kind){
     if(!r.result)return '結果待ち';
-    if(!r.pair_timing_eligible&&!r.reference_timing_eligible)return '比較対象外';
+    if(!r.reader_result_eligible&&!r.pair_timing_eligible&&!r.reference_timing_eligible)return '比較対象外';
     if(r.result.excluded_reason)return '参考';
     const ts=r[ticketKey(kind)];
     if(ts.every(t=>t.split('-').some(b=>r.result.refunded_boats.includes(Number(b)))))return '返還';
@@ -122,6 +122,8 @@
     }
     return {checkedAt,results};
   }
+  // Followup daily comparisons are reader-only, including different input versions.
+  const readerFollowup=data=>data?.schema_extension==='ochap.bc.consensus.followup.v1'&&data.edition==='M0'&&data.reference_only===true;
   function attachLiveResults(data,feed,issue){
     const bulletin=readBulletin(feed,data.date);
     if(!bulletin)return null;
@@ -132,10 +134,11 @@
       const deadline=readTime(r.deadline);
       const eligible=!r.input_versions_differ&&cutoff<deadline;
       const result=results.get(raceKey(r));
-      if(!result||lateRaces.has(r.race_id)||!(deadline<checkedAt)||(!r.pair_timing_eligible&&!eligible))return r;
+      const readerEligible=readerFollowup(data);
+      if(!result||!(deadline<checkedAt)||(!readerEligible&&(lateRaces.has(r.race_id)||(!r.pair_timing_eligible&&!eligible))))return r;
       const refunds=result.refund_boats;
       const refundKnown=Array.isArray(refunds)&&refunds.every(boat);
-      return {...r,reference_timing_eligible:eligible,result:{
+      return {...r,reader_result_eligible:readerEligible,reference_timing_eligible:eligible,result:{
         ...result,refund_known:refundKnown,refunded_boats:refundKnown?refunds:[]
       }};
     });
@@ -145,7 +148,7 @@
     for(const race of races){
       const result=race.result,tickets=[...new Set(race[ticketKey(kind)])];
       if(!tickets.length||!result||result.excluded_reason||
-        (!race.pair_timing_eligible&&!race.reference_timing_eligible))continue;
+        (!race.reader_result_eligible&&!race.pair_timing_eligible&&!race.reference_timing_eligible))continue;
       const refunds=result.refunded_boats;
       if(result.order.some(n=>refunds.includes(n))){missingPayout++;continue;}
       const hit=tickets.includes(result.order.slice(0,kind).join('-'));
@@ -201,11 +204,10 @@
       return;
     }
     data=normalizePublishedData(data);
-    const emptySnapshot=data.reference_only&&data.metrics?.['2']?.n===0&&data.metrics?.['3']?.n===0&&
-      data.races.every(r=>!r.result);
+    const emptySnapshot=data.reference_only&&(readerFollowup(data)||(data.metrics?.['2']?.n===0&&data.metrics?.['3']?.n===0&&data.races.every(r=>!r.result)));
     const [forecasts,manifest]=await Promise.all([
       Promise.resolve().then(()=>window.OchaPHitReporters?.load(date)).catch(()=>null),
-      emptySnapshot?getJSON('./data/issue-index.json').catch(()=>null):null
+      emptySnapshot&&!readerFollowup(data)?getJSON('./data/issue-index.json').catch(()=>null):null
     ]);
     if(mounted.get(root)!==state)return;
     let issue=manifest?.issues?.find(x=>x.date===date);
@@ -243,7 +245,7 @@
       const filters=element('div',undefined,'public-controls');
       function select(name,options,value,onchange){const l=element('label',name+' '),s=element('select');s.setAttribute('aria-label',name);options.forEach(([v,n])=>{const o=element('option',n);o.value=v;s.append(o);});s.value=value;s.onchange=()=>{onchange(s.value);page=0;render();};l.append(s);return l;}
       filters.append(select('場',[['','全場'],...Array.from(new Set(available.map(r=>r.venue))).map(v=>[v,v])],venue,v=>venue=v));
-      filters.append(select('結果',[['','すべて'],...['的中','不的中','結果待ち','参考','比較対象外'].map(v=>[v,v])],status,v=>status=v));root.append(filters);
+      filters.append(select('結果',[['','すべて'],...['的中','不的中','返還','結果待ち','参考','比較対象外'].map(v=>[v,v])],status,v=>status=v));root.append(filters);
       const rows=available.filter(r=>(!venue||r.venue===venue)&&(!status||resultStatus(r,kind)===status));
       page=Math.min(page,Math.max(0,Math.ceil(rows.length/12)-1));
       root.append(element('p',rows.length+'R中 '+(rows.length?page*12+1:0)+'〜'+Math.min(rows.length,(page+1)*12)+'Rを表示','public-note'));
@@ -251,11 +253,16 @@
       rows.slice(page*12,page*12+12).forEach(r=>{
         const c=element('article',undefined,'public-card consensus-race');const head=element('div',undefined,'consensus-race-heading');
         head.append(element('h3',r.venue+' '+r.race_no+'R'),element('span',resultStatus(r,kind),'consensus-result'));c.append(head);
+        if(r.result&&Array.isArray(r.result.order)&&r.result.order.length>=kind){
+          const resultLine=element('div',undefined,'public-note');
+          const prefix=ticketKey(kind),pop=r.result[prefix+'_popularity'];
+          resultLine.append(element('span','結果 '+label[kind]+' '),ticketList([r.result.order.slice(0,kind).join('-')]),element('span',yen(r.result[prefix+'_payout_yen'])+' ／ '+(Number.isInteger(pop)&&pop>0?pop+'番人気':'人気未取得')));
+          c.append(resultLine);
+        }
         c.append(element('p','共通 '+r[key].length+'点','public-note'),ticketList(r[key]));
         const categories=element('details');
         categories.append(element('summary','買い目ごとの記者別区分'),commonTickets(r,kind,forecasts));
         c.append(categories);
-        if(r.result)c.append(element('p','結果 '+r.result.order.slice(0,kind).join('-')+' ／ '+yen(r.result[kind===2?'exacta_payout_yen':'trifecta_payout_yen'])));
         const d=element('details');d.append(element('summary','両記者の掲載券'));
         [['ocha','お茶P'],['gemi','Gemi兄']].forEach(([a,n])=>{d.append(element('h4',n),ticketList(r.reporters[a][String(kind)]));});c.append(d);list.append(c);
       });root.append(list);
@@ -271,7 +278,7 @@
       try{
         const [feed,index]=await Promise.all([
           getJSON('./data/public-results/'+date+'.json'),
-          issue||manifest?null:getJSON('./data/issue-index.json').catch(()=>null)
+          readerFollowup(data)||issue||manifest?null:getJSON('./data/issue-index.json').catch(()=>null)
         ]);
         if(mounted.get(root)!==state||!feed)return;
         issue??=index?.issues?.find(x=>x.date===date);
