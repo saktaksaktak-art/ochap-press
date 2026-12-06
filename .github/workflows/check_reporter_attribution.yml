@@ -45,6 +45,7 @@ jobs:
         run: |
           node --check assets/press-roles.js
           python3 scripts/check_public_scorecard.py
+          python3 -m unittest discover -s tests -p 'test_reporter_period.py' -v
           node scripts/test_course_hit_rates.js
       - name: Validate restored historical results and journalist scorecards
         run: |
