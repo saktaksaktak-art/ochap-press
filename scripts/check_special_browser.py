@@ -329,7 +329,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     venue_rows=[r for r in archive["races"] if r["venue_code"]==18]
     assert venue_rows
     venue.select_option("18")
-    expect(caption).to_have_text("徳山｜レース状況")
+    expect(caption).to_contain_text("徳山｜レース状況")
+    expect(caption).to_contain_text("的中＝記者の3連単的中")
     for row in venue_rows:
         status=links.filter(has=navpage.locator(".ochap-race-status-number",has_text=re.compile(rf"^{row['race_no']}R(?: |$)")))
         expect(status).to_have_count(1)
