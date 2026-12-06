@@ -443,3 +443,24 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         expect(result).to_contain_text(f"{row['trifecta_payout_yen']:,}円")
     legacy.close()
     print("PASS: 11/01 legacy header deadline and 42 official result headers; no archive mutation")
+
+    # Isolated browser injection: promoted list evidence never touches published files.
+    promoted=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,timezone_id="Asia/Tokyo")
+    day="2026-12-06"
+    bulletin=json.loads((ROOT/f"data/public-results/{day}.json").read_text())
+    row=next(r for r in bulletin["races"] if r["venue_code"]==7 and r["race_no"]==7)
+    proof={k:row[k] for k in ("race_no","order","method","trifecta_payout_yen","exacta_payout_yen","refund_boats")}
+    row.update(official_confirmed=True,result_status="CONFIRMED_OFFICIAL_PUBLIC",
+        official_confirmation_kind="official_result_list_v1",
+        official_result_source_ref="https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261206&jcd=07",
+        official_html_sha256="a"*64,source_confirmed_at_jst=day+"T21:09:00+09:00",
+        official_list_evidence=proof)
+    bulletin["checked_at_jst"]=day+"T21:10:00+09:00"
+    promoted.route("**/data/public-results/2026-12-06.json*",lambda route:route.fulfill(json=bulletin))
+    promoted.goto(url+day)
+    expect(promoted.locator("#v7-r7 > .race-head > .ochap-header-result")).to_contain_text("確定 3連単",timeout=20000)
+    expect(promoted.locator("#v7-r8 > .race-head > .ochap-header-result")).to_contain_text("速報 3連単")
+    expect(promoted.locator("#v22-r12 > .race-head > .ochap-header-result")).to_contain_text("開催中止")
+    expect(promoted.locator("#v7-r7 .ochap-settle-kind")).to_have_text("公式確定",timeout=15000)
+    promoted.close()
+    print("PASS: injected list-confirmed header and detail, adjacent provisional row, official cancellation")
