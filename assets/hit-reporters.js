@@ -30,6 +30,8 @@
     const head = String(bets.main_pick || '');
     const heads = [...new Set(out.main.map(x=>x[0]))];
     out.main_pick = /^[1-6]$/.test(head) ? head : heads.length===1 ? heads[0] : null;
+    const explicit=String(bets.published_main_mark??'');
+    out.published_main_mark=/^[1-6]$/.test(explicit)?explicit:null;
     return out;
   }
   function match(record, forecasts) {
@@ -160,7 +162,7 @@
       const hit3=bets.filter(t=>t===actual).length;
       const hit2=selected.filter(t=>t===actual.slice(0,3)).length;
       out.n++;
-      if(f.main_pick){out.headN++;if(f.main_pick===String(row.order[0]))out.head++;}
+      if(f.published_main_mark){out.headN++;if(f.published_main_mark===String(row.order[0]))out.head++;}
       if(bets.some(t=>t[0]===actual[0]))out.one++;
       if(bets.some(t=>t.slice(0,3)===actual.slice(0,3)))out.two++;
       if(hit3)out.three++;
