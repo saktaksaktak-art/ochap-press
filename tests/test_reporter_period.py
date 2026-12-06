@@ -26,9 +26,9 @@ class Period(unittest.TestCase):
     def test_real_single_day_readonly(self):
         root=Path(__file__).resolve().parents[1]
         result=json.loads((root/"data/public-results/2026-12-06.json").read_text())
-        data=p.candidate(root,result)
-        self.assertIsNotNone(data)
-        d=data["days"]["2026-12-06"]
+        src=p.sources(root,result)
+        d=p.summarize(result,src)
+        data={"schema":p.SCHEMA,"days":{"2026-12-06":d}}
         for author in p.REPORTERS:
             self.assertGreater(d["published_counts"][author],0)
             self.assertGreater(d["reporters"][author]["main"]["n"],0)
@@ -40,5 +40,24 @@ class Period(unittest.TestCase):
             target.write_text(json.dumps(data))
             self.assertEqual(p.load_index(Path(tmp)),data)
         print("single-day source coverage",d["published_counts"])
+    def test_delta_idempotence_and_hold(self):
+        from unittest.mock import patch
+        result={"date":"2026-12-06"}
+        old={"schema":p.SCHEMA,"days":{"2026-12-05":{"date":"2026-12-05","keep":True}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); target=root/p.PATH; target.parent.mkdir()
+            target.write_text(json.dumps(old))
+            src=({},None,None,{"hash":"one"},[])
+            with patch.object(p,"sources",return_value=src),patch.object(p,"summarize",return_value={"date":result["date"],"source":src[3],"status":"REFERENCE"}) as calc:
+                data=p.candidate(root,result)
+                self.assertEqual(data["days"]["2026-12-05"],old["days"]["2026-12-05"])
+                target.write_text(json.dumps(data))
+                self.assertIsNone(p.candidate(root,result))
+                self.assertEqual(calc.call_count,1)
+            src=({},None,None,{"hash":"two"},[])
+            with patch.object(p,"sources",return_value=src),patch.object(p,"summarize",side_effect=ValueError("broken source")):
+                data=p.candidate(root,result)
+                self.assertEqual(data["days"][result["date"]]["status"],"HOLD")
+                self.assertEqual(data["days"]["2026-12-05"],old["days"]["2026-12-05"])
 
 if __name__=="__main__": unittest.main()
