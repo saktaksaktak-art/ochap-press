@@ -197,6 +197,95 @@
       if(!existing)(card.querySelector('.favorite-race-head,.special-card-head')||card.firstElementChild).after(host);
     }
   }
+
+  // Use exactly the venue that the existing race-number links navigate to.
+  // Nationwide selection has no single status per R, so show its actual target venue.
+  let raceNavMounted=false, raceNavQueued=false;
+  function updateRaceNav(){
+    if(board)return;
+    const nav=document.querySelector('.race-links'),venue=document.getElementById('venue');
+    if(!nav||!venue)return;
+    const all=allCards();
+    const code=venue.value==='all'?all[0]?.dataset.venue:venue.value;
+    const venueName=boats[Number(code)-1];
+    if(!venueName)return;
+    let caption=document.getElementById('ochap-race-status-caption');
+    if(!caption){
+      caption=create('p','ochap-race-status-caption');
+      caption.id='ochap-race-status-caption';
+      caption.style.cssText='font:600 11px/1.4 system-ui,sans-serif;color:#526477;margin:0;flex:0 0 100%';
+      nav.prepend(caption);
+    }
+    const title=(venue.value==='all'?'全国表示中・番号の移動先：':'')+venueName+'｜レース状況';
+    const legend='★ 特選　鉄 鉄板　🎯 スーパー鉄板 ／ 的中＝記者の3連単的中';
+    if(caption.dataset.venueLabel!==title){
+      caption.dataset.venueLabel=title;
+      const label=create('span','',title);label.style.display='block';
+      const note=create('span','',legend);note.style.cssText='display:block;font-weight:400;margin-top:2px;overflow-wrap:anywhere';
+      caption.replaceChildren(label,note);
+    }
+    const byId=new Map(all.map(a=>[a.id,a]));
+    for(const link of nav.querySelectorAll('a[data-jump-race]')){
+      const n=Number(link.dataset.jumpRace);
+      if(!Number.isInteger(n)||n<1||n>12)continue;
+      const id='v'+code+'-r'+n,card=byId.get(id);
+      const row=rows.get(id);
+      const hasResult=!!(card&&row&&row.validPayout);
+      const hits=hasResult?['ocha','gemi'].filter(author=>{
+        const rec=cleanPicks(forecasts[id]?.[author]);
+        return rec&&groupHit(row,rec).length;
+      }):[];
+      const deadline=card?deadlineFor(card,id):null;
+      const status=!card?'予想なし':hasResult?
+        (hits.length?(row.official?'的中':'速報的中'):(row.official?'確定':'速報')):
+        deadline===null?'—':deadline>Date.now()?'未締切':'結果待ち';
+      const special=card?.querySelector('.race-head .special-badges');
+      const tags=[];
+      if(special?.querySelector('.special_teppan'))tags.push('スーパー鉄板');
+      if(special?.querySelector('.special_iron'))tags.push('鉄板');
+      if(special?.querySelector('.special_myoumi'))tags.push('特選');
+      const mark=tags.includes('スーパー鉄板')?'🎯':tags.includes('鉄板')?'鉄':tags.includes('特選')?'★':'';
+      const title=[venueName+' '+n+'R',status,...tags,...hits.map(a=>(a==='ocha'?'お茶P':'Gemi兄')+'的中')].join('・');
+      const signature=JSON.stringify([title,mark]);
+      if(link.dataset.ochapRaceStatus===signature)continue;
+      link.dataset.ochapRaceStatus=signature;
+      link.title=title;link.setAttribute('aria-label',title);
+      Object.assign(link.style,{display:'inline-flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'1px',minWidth:'43px',minHeight:'44px',padding:'4px 5px',boxSizing:'border-box'});
+      const top=create('span','ochap-race-status-number',n+'R'+(mark?' '+mark:''));
+      top.style.cssText='font-weight:750;white-space:nowrap';
+      const bottom=create('span','ochap-race-status-text',status);
+      bottom.style.cssText='font:600 10px/1.3 system-ui,sans-serif;white-space:nowrap;color:'+(hits.length?'#17613e':'#526477');
+      link.replaceChildren(top,bottom);
+    }
+  }
+  function queueRaceNav(){
+    if(raceNavQueued)return;
+    raceNavQueued=true;
+    queueMicrotask(()=>{raceNavQueued=false;updateRaceNav();});
+  }
+  function mountRaceNav(){
+    if(board||raceNavMounted||!document.querySelector('.race-links'))return;
+    raceNavMounted=true;
+    const venue=document.getElementById('venue');
+    venue?.addEventListener('input',queueRaceNav);
+    venue?.addEventListener('change',queueRaceNav);
+    // The original click handlers change the venue programmatically.
+    document.addEventListener('click',ev=>{
+      if(ev.target.closest?.('[data-jump-venue],[data-jump-race],.racejump,#reset,.special-card a,.favorite-race a,#ochap-closing-soon button'))queueRaceNav();
+    });
+    // Observe only newly appended special tags, not our own race links or other changes.
+    const observer=new MutationObserver(changes=>{
+      if(changes.some(change=>[...change.addedNodes].some(node=>node.nodeType===1&&
+         (node.matches?.('.special-badges')||node.querySelector?.('.special-badges')))))queueRaceNav();
+    });
+    for(const card of allCards()){
+      const head=card.querySelector('.race-head');
+      if(head)observer.observe(head,{childList:true,subtree:true});
+    }
+    if(activeDate===nowJst())setInterval(()=>{if(!document.hidden)updateRaceNav();},30000);
+    updateRaceNav();
+  }
+
   function setDensity(cards){
     for(const card of cards){
       for(const detail of card.querySelectorAll(board ? ':scope > details,.board-details details' : '.copy details,.ochap-gemi-pane details')){
@@ -228,6 +317,8 @@
     }
     setDensity(cards);
     decorateExtra();
+    mountRaceNav();
+    updateRaceNav();
     if(elements){
       elements.filter.value=settings.filter;
       elements.density.value=settings.density;
