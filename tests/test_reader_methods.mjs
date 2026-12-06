@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {courseScope,displayMonths,gradeCourse,renderReaderMethods} from '../scripts/reader_methods.mjs';
+import {courseScope,displayMonths,gradeCourse,renderReaderMethods,baselineOnly,readBaseline} from '../scripts/reader_methods.mjs';
 
 const day='2026-11-17';
 const badge=n=>'<b>'+n+'</b>';
@@ -87,4 +87,28 @@ test('twelve-month SG/G1 window must apply to every cell and to the baseline',()
   assert.match(s,/全国SG・G1のみ・直近1年/);
   assert.match(s,/27,412/);
   assert.doesNotMatch(s.split('</tbody>')[0],/65%/);
+});
+
+test('K05: exact six-month period is required, not just any past window',()=>{
+  const data=baseline('all');
+  assert.ok(readBaseline(data,day,'all',6));
+  for(const [key,value] of [['period_start','2026-05-16'],['period_end','2026-11-15'],['venue_count',23]]){
+    const x=structuredClone(data);x.groups.all[6][key]=value;
+    assert.equal(baselineOnly('全国・全レース区分・直近6か月',day,x),null);
+  }
+});
+test('K05: footer-only rendering cannot include player values or replace reporter rows',()=>{
+  const markup=baselineOnly('全国・全レース区分・直近6か月',day,baseline('all'));
+  assert.match(markup,/<tbody><\/tbody>/);
+  assert.equal((markup.match(/data-ochap-baseline-course=/g)||[]).length,6);
+  assert.match(markup,/照合中/);
+});
+test('K05: never substitute another date, grade population or period',()=>{
+  const data=baseline('all');
+  assert.equal(baselineOnly('全国・全レース区分・直近6か月','2026-11-18',data),null);
+  assert.equal(baselineOnly('全国SG・G1のみ・直近6か月',day,data),null);
+  assert.equal(baselineOnly('全国SG・G1のみ・直近1年',day,baseline('sg_g1')),null);
+  assert.equal(baselineOnly('全国平均',day,data),null);
+  assert.equal(baselineOnly('全国・全レース区分・直近6か月',day,null),null);
+  assert.ok(baselineOnly('全国SG・G1のみ・直近1年',day,baseline('sg_g1',12)));
 });
