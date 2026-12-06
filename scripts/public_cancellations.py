@@ -1,6 +1,7 @@
 """Newspaper-only official cancellation announcements, never race settlements."""
 import re
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, parse_qs
 from urllib.request import Request, urlopen
@@ -83,7 +84,7 @@ def validated(payload):
             or n not in announced_races(row.get('announcement',''))):
             raise ValueError('Invalid official cancellation evidence')
         t=datetime.fromisoformat(row['observed_at_jst'])
-        if t.tzinfo is None or t.date().isoformat()<day or (v,n) in out:
+        if t.tzinfo is None or t.astimezone(ZoneInfo('Asia/Tokyo')).date().isoformat()<day or (v,n) in out:
             raise ValueError('Invalid or duplicate cancellation observation')
         out[(v,n)]=row
     return out
