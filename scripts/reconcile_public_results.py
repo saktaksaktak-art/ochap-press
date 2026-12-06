@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from popularity_enrichment import FIELDS as POPULARITY_FIELDS, official_url
 from public_cancellations import validated as validated_cancellations
+from official_list_confirmation import validate_list_evidence, KIND
 
 SOURCE_RE=re.compile(r'^https://www\.boatrace\.jp/owpc/pc/race/raceresult\?')
 API_RE=re.compile(r'^https://boatraceopenapi\.github\.io/api/v1/\d{4}/\d{8}\.json$')
@@ -85,7 +86,9 @@ def checked(payload):
             if not isinstance(boats,list) or any(type(boat) is not int or not 1<=boat<=6 for boat in boats) or set(boats).intersection(order):
                 raise ValueError('Invalid refund boats')
         if r.get('official_confirmed') is True:
-            if not r.get('method') or not SOURCE_RE.match(str(r.get('official_result_source_ref',''))):
+            if r.get('official_confirmation_kind') is not None or r.get('official_list_evidence') is not None:
+                validate_list_evidence(r,day)
+            elif not r.get('method') or not SOURCE_RE.match(str(r.get('official_result_source_ref',''))):
                 raise ValueError('Official row missing original evidence')
         elif r.get('official_confirmed') is False:
             if r.get('result_status')!='API_REPORTED' or not API_RE.fullmatch(str(r.get('result_source_ref',''))):
@@ -151,6 +154,8 @@ def merge(current, proposed):
     if not changes and cancellations==old_c:return current
     out=dict(proposed)
     out['races']=[joined[k] for k in sorted(joined)]
+    if any(r.get('official_confirmation_kind') == KIND for r in out['races']):
+        out['source_policy']='Unified third-party API plus official venue-list reader verification; formal BC is separate.'
     if cancellations or 'cancellations' in current or 'cancellations' in proposed:
         out['cancellations']=[cancellations[k] for k in sorted(cancellations)]
     return out

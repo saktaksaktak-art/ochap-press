@@ -18,6 +18,7 @@ from publish_public_results import fetch, unified_v1_results, JST
 from reconcile_public_results import checked, merge, RESULT_FIELDS
 from popularity_enrichment import enrich
 from public_cancellations import fetch_cancellations, validated as validated_cancellations
+from official_list_confirmation import promote as promote_official, KIND
 
 PUBLIC_BASE = 'https://saktaksaktak-art.github.io/ochap-press'
 
@@ -29,7 +30,7 @@ def stamp():
 def fingerprint(payload):
     day, rows = checked(payload)
     core = [[key[0], key[1], *[r.get(k) for k in RESULT_FIELDS[2:]],
-             r['official_confirmed']] for key, r in sorted(rows.items())]
+             r['official_confirmed'], *([r.get(k) for k in ('official_result_source_ref','official_html_sha256','source_confirmed_at_jst','official_list_evidence')] if r.get('official_confirmation_kind') == KIND else [])] for key, r in sorted(rows.items())]
     cancellations=[[k[0],k[1],v['announcement']] for k,v in sorted(validated_cancellations(payload).items()) if k not in rows]
     return hashlib.sha256(json.dumps([day, core, cancellations], ensure_ascii=False, sort_keys=True,
                                     separators=(',', ':')).encode()).hexdigest()
@@ -214,6 +215,17 @@ def main():
             checked(result)
             changed=changed or added>0
             state.update(popularity_added=added,popularity_requests=requests)
+            # Reader-only promotion is optional: failure cannot block normal publication.
+            try:
+                candidate, confirmation = promote_official(json.loads(json.dumps(result)))
+                checked(candidate)
+                if confirmation['promoted']:
+                    candidate['source_policy']='Unified third-party API plus official venue-list reader verification; formal BC is separate.'
+                result=candidate
+                changed=changed or confirmation['promoted']>0
+                state['official_list_confirmation']=confirmation
+            except Exception as exc:
+                state['official_list_error']=type(exc).__name__+': '+str(exc)
         if result is None:
             state.update(json_save_succeeded=True, publication_status='NO_SETTLED_RESULTS')
         else:
