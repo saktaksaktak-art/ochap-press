@@ -69,6 +69,26 @@
       return {...r,venue_code,venue,deadline,reporters,exacta:clean(r.exacta??r.exacta_common,2),trifecta:clean(r.trifecta??r.trifecta_common,3)};
     })};
   }
+  // Reader-only state, before normalization fills missing reporter arrays.
+  function comparisonStatus(r,kind){
+    const key=ticketKey(kind), common=r[key]??r[key+'_common'];
+    if(Array.isArray(common)&&common.length)return 'common';
+    const valid=(t,n)=>typeof t==='string'&&t.split('-').length===n&&t.split('-').every(b=>/^[1-6]$/.test(b))&&new Set(t.split('-')).size===n;
+    const list=(a,n)=>Array.isArray(a)&&a.every(t=>valid(t,n));
+    const ready=a=>{
+      const p=r.reporters?.[a];
+      if(!p)return false;
+      const explicit=p[String(kind)];
+      if(explicit!=null)return list(explicit,kind)&&explicit.length>0;
+      const c=p.categories;
+      if(!list(c?.main,3)||!c.main.length)return false;
+      return kind===2||['reverse','navi'].every(k=>list(c[k],3));
+    };
+    const count=Number(ready('ocha'))+Number(ready('gemi'));
+    if(count===1)return 'waiting';
+    if(count===0||!Array.isArray(common))return 'uncompiled';
+    return 'none';
+  }
   const isUnverifiedComparison=data=>data?.input_versions_differ===true||data?.formal_pair_verified===false;
   function referenceCutoff(data,issue){
     if(issue?.date!==data.date||data.edition!=='M0'||data.input_versions_differ||
@@ -224,6 +244,7 @@
       }
       return;
     }
+    const comparisonStates=new Map(data.races.map(r=>[r.race_id,{2:comparisonStatus(r,2),3:comparisonStatus(r,3)}]));
     data=normalizePublishedData(data);
     const emptySnapshot=data.reference_only&&(readerFollowup(data)||(data.metrics?.['2']?.n===0&&data.metrics?.['3']?.n===0&&data.races.every(r=>!r.result)));
     const [forecasts,manifest]=await Promise.all([
@@ -265,7 +286,7 @@
       }else root.append(element('p','成績は未集計です。','public-note'));
       const filters=element('div',undefined,'public-controls');
       function select(name,options,value,onchange){const l=element('label',name+' '),s=element('select');s.setAttribute('aria-label',name);options.forEach(([v,n])=>{const o=element('option',n);o.value=v;s.append(o);});s.value=value;s.onchange=()=>{onchange(s.value);page=0;render();};l.append(s);return l;}
-      filters.append(select('場',[['','全場'],...Array.from(new Set(available.map(r=>r.venue))).map(v=>[v,v])],venue,v=>venue=v));
+      filters.append(select('場',[['','全場'],...Array.from(new Set(races.map(r=>r.venue).filter(Boolean))).map(v=>[v,v])],venue,v=>venue=v));
       filters.append(select('結果',[['','すべて'],...['的中','不的中','返還','結果待ち','参考','比較対象外'].map(v=>[v,v])],status,v=>status=v));root.append(filters);
       const rows=available.filter(r=>(!venue||r.venue===venue)&&(!status||resultStatus(r,kind)===status));
       page=Math.min(page,Math.max(0,Math.ceil(rows.length/12)-1));
@@ -287,7 +308,25 @@
         const d=element('details');d.append(element('summary','両記者の掲載券'));
         [['ocha','お茶P'],['gemi','Gemi兄']].forEach(([a,n])=>{d.append(element('h4',n),ticketList(r.reporters[a][String(kind)]));});c.append(d);list.append(c);
       });root.append(list);
-      if(!rows.length)root.append(element('p','該当する一致レースはありません。'));
+      const scope=races.filter(r=>!venue||r.venue===venue);
+      const groups={none:[],waiting:[],uncompiled:[]};
+      for(const r of scope){
+        const state=comparisonStates.get(r.race_id)?.[kind]??'uncompiled';
+        if(state!=='common')groups[state].push(r);
+      }
+      const expected=data.coverage?.expected_races;
+      const absent=Number.isInteger(expected)?Math.max(0,expected-data.races.length):0;
+      for(const [key,name] of [['none','一致なし'],['waiting','原稿待ち'],['uncompiled','未集計']]){
+        const group=groups[key];
+        if(!group.length)continue;
+        const details=element('details',undefined,'public-note');
+        details.append(element('summary',name+' '+group.length+'R'),
+          element('p',group.map(r=>r.venue+' '+r.race_no+'R').join('、')));
+        root.append(details);
+      }
+      if(absent)root.append(element('p','未集計（全場・比較データ未収録） '+absent+'R','public-note'));
+      if(!rows.length)root.append(element('p',status?'該当する条件の一致レースはありません。':
+        groups.waiting.length||groups.uncompiled.length||absent||!scope.length?'一致レースの集計を確認中です。':'該当する一致レースはありません。'));
       const pagination=element('div',undefined,'public-controls');
       [['前へ',-1,page===0],['次へ',1,(page+1)*12>=rows.length]].forEach(([n,delta,disabled])=>{const b=element('button',n);b.type='button';b.disabled=disabled;b.onclick=()=>{page+=delta;render();root.querySelector('.consensus-races')?.scrollIntoView({block:'start'});};pagination.append(b);});root.append(pagination);
     }
@@ -324,6 +363,6 @@
     }
     await state.refresh();
   }
-  window.OchaPConsensus={mount,ticketRoles,attachLiveResults,liveMetrics,readBulletin,validOfficialListRow,eligibleRaces,normalizePublishedData,isUnverifiedComparison};
+  window.OchaPConsensus={mount,ticketRoles,attachLiveResults,liveMetrics,readBulletin,validOfficialListRow,eligibleRaces,normalizePublishedData,isUnverifiedComparison,comparisonStatus};
 })();
 
