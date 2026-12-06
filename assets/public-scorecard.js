@@ -77,9 +77,19 @@
       const entry={};
       if(f.ocha&&sha(issue.forecast_sha256)&&Math.max(issueTime,ochaTime)<deadline)entry.ocha=f.ocha;
       const gemiSourceVerified=originalSha||(canUsePublicSha&&f.gemiTiming?.verified_public_sha256===issue.gemi_public_sha256);
-      if(f.gemi&&gemiSourceVerified&&(!issue.gemi_publication_pending||observation)&&
-        zonedTime(f.gemiTiming?.closing_at)===deadline&&
-        Math.max(gemiIssueTime,gemiTime,zonedTime(f.gemiTiming?.freeze_at))<deadline)entry.gemi=f.gemi;
+      const rowFreeze=zonedTime(f.gemiTiming?.freeze_at);
+      const sameDeadline=zonedTime(f.gemiTiming?.closing_at)===deadline;
+      const strictGemi=gemiSourceVerified&&(!issue.gemi_publication_pending||observation)&&
+        sameDeadline&&Math.max(gemiIssueTime,gemiTime,rowFreeze)<deadline;
+      // The live scorecard is reference-only. A legacy published issue can lack
+      // the independent publication receipt entirely; do not erase its same-day
+      // reporter score. Never override explicit pending, malformed or failed proof.
+      const legacyReference=issue.gemi_status==="live_m0_pre_deadline"&&
+        issue.gemi_publication_pending!==true&&issue.gemi_original_sha256==null&&
+        issue.gemi_public_sha256==null&&!observation&&issue.reporters?.gemi?.recorded_freeze_at_jst==null&&
+        sameDeadline&&Number.isFinite(rowFreeze)&&rowFreeze<deadline&&
+        new Date(rowFreeze+9*60*60*1000).toISOString().slice(0,10)===date;
+      if(f.gemi&&(strictGemi||legacyReference))entry.gemi=f.gemi;
       if(!Object.keys(entry).length)continue;
       const session=result.session_verified===true?result.session:f.meta.session_verified===true?f.meta.session:null;
       const daypart=({morning:"モーニング",day:"デイ",night:"ナイター","モーニング":"モーニング","デイ":"デイ","ナイター":"ナイター"})[session]||"未判定";
@@ -252,9 +262,9 @@
     const update=new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit"}).format(new Date(checkedAt));
     const previous=host.querySelector(".ochap-score-body");
     host.replaceChildren(make("h3","ochap-score-title","結果速報｜記者別参考成績"),
-      make("p","ochap-score-note",date.replaceAll("-","/")+" "+update+" 更新・照合 "+rows.length+"R。締切前の掲載予想を結果に照合した速報値です。正式バックチェック・正式比較には加算しません。"));
+      make("p","ochap-score-note",date.replaceAll("-","/")+" "+update+" 更新・照合 "+rows.length+"R。当日掲載の予想を結果に照合した参考速報です。正式バックチェックとは別集計です。"));
     if(!rows.length){
-      host.append(make("p","ochap-score-empty","締切前の掲載予想に照合できた結果を待っています。"));
+      host.append(make("p","ochap-score-empty","掲載予想に照合できた結果を待っています。"));
       return;
     }
     host.append(buildControls(host,rows,true));
