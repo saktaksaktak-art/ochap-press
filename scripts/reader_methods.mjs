@@ -96,11 +96,76 @@ function gradeNigashiReference(group) {
      pct(r.rate_pct)===null || Math.abs(100*r.escape_wins/r.eligible_races-r.rate_pct)>0.00500001) return null;
   return r;
 }
+// Presentation only: the verified full observation is authoritative over
+// compact aliases. Legacy tables without a full observation keep their
+// historical presentation contract. Never consult a newer registry here.
+export function nationalMethod(b, issueDate) {
+  const scope=b.course_stats_by_scope?.national_6m;
+  const source=scope?.kimarite;
+  const course=Number(b.boat);
+  if (!Number.isInteger(course)||course<1||course>6||
+      (b.expected_entry_course!=null&&Number(b.expected_entry_course)!==course))return null;
+  if (!source) {
+    // Explicitly missing/unverified scoped data must not be replaced by a
+    // stale top-level alias. Pre-contract archives lack a national scope.
+    return scope ? null : b.method;
+  }
+  const reg=String(b.registration_number??'');
+  const scopeReg=b.course_stats_by_scope?.registration_number_verified;
+  const ref=scope.kimarite_source_reference;
+  const validStamp=x=>typeof x==='string'&&/(?:Z|[+-]\d{2}:\d{2})$/.test(x)&&Number.isFinite(Date.parse(x));
+  const cutoff=Date.parse(issueDate+'T06:30:00+09:00');
+  if (!/^\d{4}$/.test(reg)||(scopeReg!=null&&String(scopeReg)!==reg)||
+      (b.program?.number!=null&&String(b.program.number)!==reg)||
+      source.schema!=='ochap.hiyori-kimarite.v1'||source.status!=='verified'||
+      source.registration_number!==reg||source.scope!=='national'||source.race_class!=='all'||
+      source.period!=='last6Months'||source.period_label!=='直近6ヶ月'||
+      source.rate_unit!=='percent_0_to_100'||
+      source.source_url!=='https://kyoteibiyori.com/racer/racer_no/'+reg||
+      !/^[a-f0-9]{64}$/.test(source.source_html_sha256??'')||
+      !ref||typeof ref.reference!=='string'||!ref.reference||
+      !/^[a-f0-9]{64}$/.test(ref.sha256??'')||
+      !validStamp(source.fetched_at)||!validStamp(ref.available_at_jst)||
+      !Number.isFinite(cutoff)||Date.parse(source.fetched_at)>Date.parse(ref.available_at_jst)||
+      Date.parse(ref.available_at_jst)>cutoff||
+      !Array.isArray(source.courses)||source.courses.length!==6||
+      source.courses.some((r,i)=>r?.course!==i+1))return null;
+  const row=source.courses[course-1];
+  const n=count(row.sample_count);
+  if(n===null)return null;
+  const wins=row.win_rates_pct,losses=row.loss_rates_pct;
+  const wk=['nige','sashi','makuri','makurisashi','nuki','megumare'],lk=['sasare','makurare','makuraresashi'];
+  const provided=course===1?['nige']:rateKeys;
+  if(!wins||!losses||Object.keys(wins).length!==wk.length||Object.keys(losses).length!==lk.length||
+      wk.some(k=>!Object.hasOwn(wins,k))||lk.some(k=>!Object.hasOwn(losses,k))||
+      wk.some(k=>!provided.includes(k)&&wins[k]!==null)||
+      (course!==1&&lk.some(k=>losses[k]!==null))||
+      (course!==2&&row.nigashi_rate_pct!==null))return null;
+  const vals=[...wk.map(k=>wins[k]),...lk.map(k=>losses[k]),row.nigashi_rate_pct];
+  if(vals.some(v=>v!==null&&pct(v)===null))return null;
+  const required=[...provided.map(k=>wins[k]),...(course===1?lk.map(k=>losses[k]):[]),...(course===2?[row.nigashi_rate_pct]:[])];
+  const status=n===0?'no_starts':required.some(v=>v===null)?'unpublished':'observed';
+  if(row.status!==status||(n===0&&vals.some(v=>v!==null)))return null;
+  // Compact alias may omit null keys, but may not contradict the original.
+  const agree=a=>a&&a.course===course&&a.sample_count===n&&
+    (a.status==null||a.status===status)&&
+    Object.entries(a.win_rates_pct??{}).every(([k,v])=>Object.hasOwn(wins,k)&&wins[k]===v)&&
+    Object.entries(a.loss_rates_pct??{}).every(([k,v])=>Object.hasOwn(losses,k)&&losses[k]===v)&&
+    (a.nigashi_rate_pct===undefined||a.nigashi_rate_pct===row.nigashi_rate_pct);
+  if(scope.kimarite_by_course!=null){
+    if(!Array.isArray(scope.kimarite_by_course))return null;
+    const aliases=scope.kimarite_by_course.filter(x=>x?.course===course);
+    if(aliases.length>1||(aliases.length===1&&!agree(aliases[0])))return null;
+  }
+  if(b.method!=null&&!agree(b.method))return null;
+  return row;
+}
+
 export function renderReaderMethods(race, issueDate, baseline, badge, months=displayMonths(race)) {
   const scope = courseScope(race);
   const rows = race.boats.map(b => ({
     course:Number(b.boat), b,
-    method: scope==='sg_g1' ? gradeCourse(b,months,'expected_method_stats') : b.method
+    method: scope==='sg_g1' ? gradeCourse(b,months,'expected_method_stats') : nationalMethod(b,issueDate)
   }));
   const grouping = readBaseline(baseline,issueDate,scope,months);
   const ref = gradeNigashiReference(grouping);
@@ -111,7 +176,7 @@ export function renderReaderMethods(race, issueDate, baseline, badge, months=dis
       if (ref && course===2 && i===0 && pct(item?.[1])===null) {
         return rateCell(['全国参考',ref.rate_pct]);
       }
-      return rateCell(item,course>1&&count(method?.sample_count)>0?rankAt(rows,i,pct(item?.[1])):null);
+      return rateCell(item,course>1&&count(method?.sample_count)>0?rankAt(rows,i,pct(item?.[1])):null, item&&method?.status==='no_starts'&&method.sample_count===0?'0走':null);
     }).join('');
     return '<tr><th scope="row">'+badge(b.boat)+'<span class="method-boat">'+course+'C</span></th><td>'+
       formatCount(method?.sample_count)+'</td>'+cells+'</tr>';

@@ -14,7 +14,7 @@ check() {
 }
 check "index.html" "81ba57feb4556369131fc2cb4c84feccae7d26db" # No.11-K05 isolated authorized baseline repair
 check "scripts/render_ochap_frozen.mjs" "3535236ac7dc765a1b685c4bb15a30b08ae9c2ef" # 2026-12-04 owner-approved legacy grade reference table
-check "scripts/reader_methods.mjs" "fd65c8e02962c6d4250aaa01e94b0cd4a7509f5b" # No.11-K05 isolated authorized baseline repair
+check "scripts/reader_methods.mjs" "ef74fd18c93fe42b9c52118e75ef49e31696d9f0" # No.11-K06 isolated authorized verified method projection
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
 check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
 check "assets/reader-course-baseline.mjs" "cf0d543c899c4f590d32157d00f668ce251df5e6" # No.11-K05 isolated authorized baseline repair

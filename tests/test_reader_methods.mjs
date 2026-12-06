@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {courseScope,displayMonths,gradeCourse,renderReaderMethods,baselineOnly,readBaseline} from '../scripts/reader_methods.mjs';
+import {courseScope,displayMonths,gradeCourse,renderReaderMethods,baselineOnly,readBaseline,nationalMethod} from '../scripts/reader_methods.mjs';
 
 const day='2026-11-17';
 const badge=n=>'<b>'+n+'</b>';
@@ -111,4 +111,84 @@ test('K05: never substitute another date, grade population or period',()=>{
   assert.equal(baselineOnly('全国平均',day,data),null);
   assert.equal(baselineOnly('全国・全レース区分・直近6か月',day,null),null);
   assert.ok(baselineOnly('全国SG・G1のみ・直近1年',day,baseline('sg_g1',12)));
+});
+
+const k06day='2026-12-06';
+function k06boat(boat=1,n=15) {
+  const reg=String(4000+boat);
+  const rows=Array.from({length:6},(_,i)=>{
+    const c=i+1, starts=c===boat?n:15;
+    const w={nige:null,sashi:null,makuri:null,makurisashi:null,nuki:null,megumare:null};
+    const l={sasare:null,makurare:null,makuraresashi:null};
+    let nigashi=null;
+    if(starts){
+      if(c===1){w.nige=33.33;l.sasare=6.67;l.makurare=20;l.makuraresashi=26.67;}
+      else {w.sashi=0;w.makuri=5.26;w.makurisashi=0;if(c===2)nigashi=52.63;}
+    }
+    return {course:c,sample_count:starts,status:starts?'observed':'no_starts',win_rates_pct:w,loss_rates_pct:l,nigashi_rate_pct:nigashi};
+  });
+  const row=rows[boat-1];
+  const alias={course:boat,sample_count:n,status:row.status,
+    win_rates_pct:Object.fromEntries(Object.entries(row.win_rates_pct).filter(([,v])=>v!==null)),
+    loss_rates_pct:Object.fromEntries(Object.entries(row.loss_rates_pct).filter(([,v])=>v!==null)),
+    ...(row.nigashi_rate_pct!==null?{nigashi_rate_pct:row.nigashi_rate_pct}:{})};
+  return {boat,registration_number:Number(reg),expected_entry_course:boat,program:{number:Number(reg)},
+    course_stats_by_scope:{registration_number_verified:Number(reg),national_6m:{
+      kimarite:{schema:'ochap.hiyori-kimarite.v1',status:'verified',registration_number:reg,scope:'national',race_class:'all',
+        period:'last6Months',period_label:'直近6ヶ月',rate_unit:'percent_0_to_100',
+        source_url:'https://kyoteibiyori.com/racer/racer_no/'+reg,source_html_sha256:'a'.repeat(64),
+        fetched_at:'2026-12-05T05:00:00+09:00',courses:rows},
+      kimarite_source_reference:{reference:'saved-fixture',sha256:'b'.repeat(64),available_at_jst:'2026-12-05T08:00:00+09:00'},
+      kimarite_by_course:[alias]}}};
+}
+const k06source=b=>b.course_stats_by_scope.national_6m;
+test('K06 projected Mode C scope without top-level method uses verified full source',()=>{
+  const b=k06boat();assert.equal(b.method,undefined);
+  assert.equal(nationalMethod(b,k06day).win_rates_pct.nige,33.33);
+  const h=renderReaderMethods({boats:[b]},k06day,null,badge);
+  assert.match(h,/33\.33%/);assert.match(h,/6\.67%/);assert.match(h,/26\.67%/);
+});
+test('K06 equal compact alias and top-level method are accepted',()=>{
+  const b=k06boat(2);b.method=k06source(b).kimarite_by_course[0];
+  assert.equal(nationalMethod(b,k06day).nigashi_rate_pct,52.63);
+  assert.match(renderReaderMethods({boats:[b]},k06day,null,badge),/0%/);
+});
+test('K06 wrong identity, source, grade or period never falls back to alias',()=>{
+  for(const [k,v] of [['registration_number','9999'],['source_url','https://example.com/4001'],['race_class','sg_g1'],['scope','local'],['period','last12Months'],['rate_unit','ratio'],['source_html_sha256','bad'],['status','unverified']]){
+    const b=k06boat();b.method=k06source(b).kimarite_by_course[0];k06source(b).kimarite[k]=v;
+    assert.equal(nationalMethod(b,k06day),null,k);
+  }
+});
+test('K06 source availability and timezone must precede 06:30 cutoff',()=>{
+  for(const [key,val] of [['available_at_jst','2026-12-06T06:31:00+09:00'],['available_at_jst','2026-12-05T04:00:00+09:00'],['available_at_jst','2026-12-05T08:00:00'],['sha256','bad']]){
+    const b=k06boat();k06source(b).kimarite_source_reference[key]=val;assert.equal(nationalMethod(b,k06day),null);
+  }
+});
+test('K06 course mismatch, duplicate course and conflicting aliases fail closed',()=>{
+  let b=k06boat();b.expected_entry_course=2;assert.equal(nationalMethod(b,k06day),null);
+  b=k06boat();k06source(b).kimarite.courses[1].course=1;assert.equal(nationalMethod(b,k06day),null);
+  b=k06boat();k06source(b).kimarite_by_course.push(k06source(b).kimarite_by_course[0]);assert.equal(nationalMethod(b,k06day),null);
+  b=k06boat();b.method={...k06source(b).kimarite_by_course[0],sample_count:99};assert.equal(nationalMethod(b,k06day),null);
+});
+test('K06 no starts displays 0走, actual zero displays 0%, inapplicable stays dash',()=>{
+  const h=renderReaderMethods({boats:[k06boat(3),k06boat(5,0)]},k06day,null,badge);
+  assert.match(h,/0%/);assert.match(h,/0走/);assert.match(h,/aria-label="対象外"/);
+  const b=k06boat(5,0);k06source(b).kimarite.courses[4].win_rates_pct.sashi=0;
+  assert.equal(nationalMethod(b,k06day),null);
+});
+test('K06 unpublished cell not replaced by zero, invalid rate rejected',()=>{
+  const b=k06boat(2);const s=k06source(b);s.kimarite.courses[1].win_rates_pct.sashi=null;
+  s.kimarite.courses[1].status='unpublished';delete s.kimarite_by_course;
+  assert.equal(nationalMethod(b,k06day).win_rates_pct.sashi,null);
+  assert.match(renderReaderMethods({boats:[b]},k06day,null,badge),/未取得/);
+  s.kimarite.courses[1].win_rates_pct.sashi=101;assert.equal(nationalMethod(b,k06day),null);
+});
+test('K06 all-race stats cannot supply a grade-only table',()=>{
+  const b=k06boat();const h=renderReaderMethods({grade:'SG',boats:[b]},k06day,null,badge);
+  assert.doesNotMatch(h,/33\.33%/);assert.match(h,/全国SG・G1のみ/);
+});
+test('K06 explicit missing scoped source stays missing; legacy pre-contract path is unchanged',()=>{
+  const b=k06boat();b.method=k06source(b).kimarite_by_course[0];delete k06source(b).kimarite;
+  assert.equal(nationalMethod(b,k06day),null);
+  assert.equal(nationalMethod(boats[0],day),boats[0].method);
 });
