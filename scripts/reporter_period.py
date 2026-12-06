@@ -69,7 +69,8 @@ def sources(root,result):
     relevant.sort(key=lambda r:(r["venue_code"],r["race_no"]))
     from public_cancellations import validated
     cancelled=sorted(validated(result))
-    evidence={"issue":digest(json.dumps(issue,sort_keys=True,ensure_ascii=False).encode()),
+    timing_fields=("date","edition","mode","edition_status","path","reader_path","gemi_json","forecast_sha256","forecast_frozen_at_jst","publication_timing_checked_at","reporters","post_deadline_reference_races","gemi_first_publication_confirmed_at_jst","gemi_publication_timing_checked_at","gemi_original_sha256","gemi_public_sha256","gemi_publication_pending","gemi_status","official_target_races","races")
+    evidence={"logic":"v1.1","issue":digest(json.dumps({k:issue.get(k) for k in timing_fields},sort_keys=True,ensure_ascii=False).encode()),
               "ocha_public_file":digest(archive.read_bytes()) if archive else None,
               "gemi_public_file":digest(gemi.read_bytes()) if gemi else None,
               "results":digest(json.dumps([relevant,cancelled],sort_keys=True).encode())}
@@ -77,7 +78,7 @@ def sources(root,result):
 
 def ocha_cards(issue,archive):
     out,deadlines={},{}
-    if not archive:
+    if not archive or issue.get("mode","M0")!="M0" or issue.get("edition","M0")!="M0":
         return out,deadlines
     late=set(issue.get("post_deadline_reference_races",[]))
     for attrs,article in ARTICLE.findall(unpack(archive).decode("utf-8")):
@@ -125,7 +126,7 @@ def gemi_cards(issue,path,deadlines):
         return out
     raw=unpack(path)
     doc=json.loads(raw)
-    if doc.get("date")!=issue["date"] or doc.get("reporter")!="gemi" or not isinstance(doc.get("races"),dict):
+    if doc.get("date")!=issue["date"] or doc.get("reporter")!="gemi" or doc.get("mode","M0")!="M0" or not isinstance(doc.get("races"),dict):
         return out
     obs=issue.get("gemi_first_publication_confirmed_at_jst") or issue.get("gemi_publication_timing_checked_at")
     observation=parse_time(obs)
@@ -139,7 +140,7 @@ def gemi_cards(issue,path,deadlines):
         freeze=parse_time(r.get("freeze_at"))
         if close is None or parse_time(r.get("closing_at"))!=close or rid in issue.get("post_deadline_reference_races",[]):
             continue
-        if r.get("status")!="published" or r.get("retrospective") is True or r.get("frozen_before_race_closing") is False or str(r.get("m0_status","")).startswith("POST_DEADLINE"):
+        if r.get("mode","M0")!="M0" or r.get("status")!="published" or r.get("retrospective") is True or r.get("frozen_before_race_closing") is False or str(r.get("m0_status","")).startswith("POST_DEADLINE"):
             continue
         if obs and (not obs_valid or not before(close,observation)):
             continue
@@ -216,7 +217,7 @@ def summarize(result,src):
             for group in ("all",*GROUPS):
                 ts=[t for k in GROUPS for t in f["groups"][k]] if group=="all" else f["groups"][group]
                 add(output[a][group],score_one(ts,f["mark"],r,(v,n) in cancelled,f["groups"]["main"] if group in ("all","main") else None))
-    return {"date":day,"source":evidence,"published_counts":{a:len(f) for a,f in authors.items()},
+    return {"date":day,"source":evidence,"status":"REFERENCE","published_counts":{a:len(f) for a,f in authors.items()},
             "expected_races":issue.get("official_target_races",issue.get("races")),
             "reporters":output}
 
@@ -237,7 +238,13 @@ def candidate(root,result):
     old=data["days"].get(result["date"])
     if old is not None and old.get("source")==src[3]:
         return None
-    data["days"][result["date"]]=summarize(result,src)
+    try:
+        entry=summarize(result,src)
+    except (ValueError,KeyError,TypeError,OSError,UnicodeError) as exc:
+        # A changed input must never leave the preceding day version looking current.
+        print("REPORTER_PERIOD_HOLD:",type(exc).__name__,str(exc))
+        entry={"date":result["date"],"source":src[3],"status":"HOLD","reason":type(exc).__name__,"published_counts":{},"reporters":{}}
+    data["days"][result["date"]]=entry
     return data
 
 def needs_update(root,result):
