@@ -217,7 +217,13 @@
       nav.prepend(caption);
     }
     const title=(venue.value==='all'?'全国表示中・番号の移動先：':'')+venueName+'｜レース状況';
-    if(caption.textContent!==title)caption.textContent=title;
+    const legend='★ 特選　鉄 鉄板　🎯 スーパー鉄板 ／ 的中＝記者の3連単的中';
+    if(caption.dataset.venueLabel!==title){
+      caption.dataset.venueLabel=title;
+      const label=create('span','',title);label.style.display='block';
+      const note=create('span','',legend);note.style.cssText='display:block;font-weight:400;margin-top:2px;overflow-wrap:anywhere';
+      caption.replaceChildren(label,note);
+    }
     const byId=new Map(all.map(a=>[a.id,a]));
     for(const link of nav.querySelectorAll('a[data-jump-race]')){
       const n=Number(link.dataset.jumpRace);
