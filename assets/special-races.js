@@ -118,11 +118,34 @@
     });
     return out;
   }
+  function readCancellations(feed,date){
+    const out=new Set(),seen=new Set();
+    if(feed?.date!==date||feed.schema_version!=='1.0'||!Array.isArray(feed.cancellations))return out;
+    const source='https://www.boatrace.jp/owpc/pc/race/index?hd='+date.replaceAll('-','');
+    for(const c of feed.cancellations){
+      if(!Number.isInteger(c?.venue_code)||c.venue_code<1||c.venue_code>24||!Number.isInteger(c.race_no)||c.race_no<1||c.race_no>12)continue;
+      const key=c.venue_code+':'+c.race_no;
+      if(seen.has(key)){out.delete(key);continue;}seen.add(key);
+      const m=typeof c.announcement==='string'&&c.announcement.match(/^([1-9]|1[0-2])R(以降)?中止$/);
+      if(c.status==='OFFICIAL_CANCELLED'&&c.source_url===source&&Number.isFinite(Date.parse(c.observed_at_jst))&&
+         (c.announcement==='全レース中止'||m&&(m[2]?c.race_no>=Number(m[1]):c.race_no===Number(m[1]))))out.add(key);
+    }
+    return out;
+  }
   function decorateResult(host,id,deadline,venue){
     const state=headerState;
     if(!host||!state)return;
     const old=host.querySelector(':scope > .ochap-header-result');
-    const match=id?.match(/^v(\d+)-r(\d+)$/),row=match&&state.bulletin?.results.get(match[1]+':'+match[2]);
+    const match=id?.match(/^v(\d+)-r(\d+)$/),key=match&&match[1]+':'+match[2],row=key&&state.bulletin?.results.get(key);
+    if(key&&!row&&state.cancellations?.has(key)){
+      if(old?.dataset.signature==='official-cancelled')return;
+      const wrap=element('div',undefined,'ochap-header-result');
+      wrap.dataset.signature='official-cancelled';
+      const label=element('strong','開催中止');
+      label.style.color='#a64b13';wrap.append(label);
+      if(old)old.replaceWith(wrap);else host.append(wrap);
+      return;
+    }
     if(!row||!validTicket(row.order?.join('-'))||row.venue!==venue||
        !(Date.parse(deadline)<state.bulletin.checkedAt)){
       old?.remove();return;
@@ -172,9 +195,10 @@
       try{
         const response=await fetch('./data/public-results/'+date+'.json',{cache:'no-store'});
         if(!response.ok)return;
-        const bulletin=window.OchaPConsensus.readBulletin(await response.json(),date);
+        const feed=await response.json();
+        const bulletin=window.OchaPConsensus.readBulletin(feed,date);
         if(headerState!==state||!bulletin||bulletin.checkedAt<(state.bulletin?.checkedAt??-Infinity))return;
-        state.bulletin=bulletin;refreshResultHeaders();
+        state.bulletin=bulletin;state.cancellations=readCancellations(feed,date);refreshResultHeaders();
       }catch(_){/* Retain the previous validated result on transient failure. */}
       finally{state.loading=false;}
     };
@@ -345,5 +369,5 @@
     }
   }
 
-  window.OchaPSpecial=Object.freeze({load,select,score,activeTypes,tagForecastCards,mount,labels,popularity,hitLabels,reporterStatus});
+  window.OchaPSpecial=Object.freeze({load,select,score,activeTypes,tagForecastCards,mount,labels,popularity,hitLabels,reporterStatus,readCancellations});
 })();

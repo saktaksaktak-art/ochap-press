@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const context={window:{},Intl,Date,Map,Set,Number};vm.createContext(context);
+vm.runInContext(fs.readFileSync('assets/special-races.js','utf8'),context);
+const read=context.window.OchaPSpecial.readCancellations;
+const day='2026-12-06', row={venue_code:22,race_no:12,status:'OFFICIAL_CANCELLED',announcement:'12R以降中止',source_url:'https://www.boatrace.jp/owpc/pc/race/index?hd=20261206',observed_at_jst:day+'T21:10:00+09:00'};
+const feed={date:day,schema_version:'1.0',cancellations:[row]};
+assert.equal(read(feed,day).has('22:12'),true);
+assert.equal(read({...feed,cancellations:[{...row,race_no:11}]},day).size,0);
+assert.equal(read({...feed,cancellations:[{...row,source_url:'https://example.com'}]},day).size,0);
+assert.equal(read({...feed,cancellations:[row,row]},day).size,0);
+assert.equal(read(feed,'2026-12-05').size,0);
+assert.equal(read({...feed,cancellations:undefined},day).size,0);
+console.log('cancellation reader PASS');

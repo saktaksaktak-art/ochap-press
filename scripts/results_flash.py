@@ -17,6 +17,7 @@ from urllib.error import HTTPError
 from publish_public_results import fetch, unified_v1_results, JST
 from reconcile_public_results import checked, merge, RESULT_FIELDS
 from popularity_enrichment import enrich
+from public_cancellations import fetch_cancellations, validated as validated_cancellations
 
 PUBLIC_BASE = 'https://saktaksaktak-art.github.io/ochap-press'
 
@@ -29,7 +30,8 @@ def fingerprint(payload):
     day, rows = checked(payload)
     core = [[key[0], key[1], *[r.get(k) for k in RESULT_FIELDS[2:]],
              r['official_confirmed']] for key, r in sorted(rows.items())]
-    return hashlib.sha256(json.dumps([day, core], ensure_ascii=False, sort_keys=True,
+    cancellations=[[k[0],k[1],v['announcement']] for k,v in sorted(validated_cancellations(payload).items()) if k not in rows]
+    return hashlib.sha256(json.dumps([day, core, cancellations], ensure_ascii=False, sort_keys=True,
                                     separators=(',', ':')).encode()).hexdigest()
 
 
@@ -192,6 +194,19 @@ def main():
     try:
         old, result, changed = acquire(day, path)
         state.update(fetch_succeeded=True, last_checked_at_jst=stamp())
+        # One official index read per existing slot; never poll individual results.
+        # An unavailable index must not stop the normal bulletin or erase evidence.
+        try:
+            cancellations=fetch_cancellations(day,stamp())
+            state['cancellation_index_checked']=True
+            if cancellations:
+                incoming=dict(schema_version='1.0',date=day,status='API_RESULTS_REFERENCE_ONLY',
+                    checked_at_jst=stamp(),not_formal_m0=True,not_formal_bc=True,races=[],cancellations=cancellations,
+                    source_policy='Unified third-party API; official cancellations are reader-only; formal BC is separate.')
+                result=merge(result,incoming)
+                changed=changed or old is None or not same_results(old,result)
+        except Exception as exc:
+            state.update(cancellation_index_checked=False,cancellation_index_error=str(exc))
         if result is not None:
             # acquire can return the same object as old on no change. Isolate enrichment.
             result=json.loads(json.dumps(result))
