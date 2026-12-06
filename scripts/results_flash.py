@@ -19,6 +19,7 @@ from reconcile_public_results import checked, merge, RESULT_FIELDS
 from popularity_enrichment import enrich
 from public_cancellations import fetch_cancellations, validated as validated_cancellations
 from official_list_confirmation import promote as promote_official, KIND
+import reporter_period
 
 PUBLIC_BASE = 'https://saktaksaktak-art.github.io/ochap-press'
 
@@ -91,12 +92,24 @@ def save_latest(path, candidate, attempts=3):
         git('reset', '--hard', 'origin/main')
         current = json.loads(path.read_text()) if path.exists() else None
         result = merge(current, candidate)
-        if current is not None and same_results(current, result):
+        changed = current is None or not same_results(current, result)
+        if not changed:
+            result = current
+        summary = None
+        try:
+            summary = reporter_period.candidate(Path("."), result)
+        except Exception as exc:
+            print("REPORTER_PERIOD_HOLD:", type(exc).__name__, str(exc))
+        if not changed and summary is None:
             return current, False, git('rev-parse', 'HEAD')
-        result['result_changed_at_jst'] = stamp()
-        atomic_json(path, result)
-        git('add', '--', str(path))
-        git('commit', '-m', 'data(results): update API newspaper bulletin (not formal BC)')
+        if changed:
+            result['result_changed_at_jst'] = stamp()
+            atomic_json(path, result)
+            git('add', '--', str(path))
+        if summary is not None:
+            atomic_json(reporter_period.PATH, summary)
+            git('add', '--', str(reporter_period.PATH))
+        git('commit', '-m', 'data(results): update newspaper bulletin and dated reference score (not formal BC)')
         try:
             git('push', 'origin', 'HEAD:main')
             return result, True, git('rev-parse', 'HEAD')
@@ -229,7 +242,12 @@ def main():
         if result is None:
             state.update(json_save_succeeded=True, publication_status='NO_SETTLED_RESULTS')
         else:
-            if changed:
+            try:
+                period_due = reporter_period.needs_update(Path('.'), result)
+            except Exception as exc:
+                period_due = False
+                state['reporter_period_error'] = type(exc).__name__ + ': ' + str(exc)
+            if changed or period_due:
                 result, committed, sha = save_latest(path, result)
             else:
                 # The run may have queued behind a newer writer. Verify newest saved main.
@@ -238,11 +256,11 @@ def main():
                 result = json.loads(path.read_text())
                 checked(result)
                 committed, sha = False, git('rev-parse', 'HEAD')
-            state.update(json_save_succeeded=True, results_changed=committed,
+            state.update(json_save_succeeded=True, results_changed=bool(changed and committed), reporter_period_commit=bool(period_due and committed),
                          git_commit_sha=sha, race_count=len(result['races']),
                          results_content_sha256=fingerprint(result),
                          last_result_changed_at_jst=result.get('result_changed_at_jst', result.get('checked_at_jst')))
-            if public_matches(result):
+            if public_matches(result) and not (period_due and committed):
                 state.update(public_url_verify_succeeded=True,
                              publication_status='ALREADY_PUBLIC_NO_BUILD')
             else:
