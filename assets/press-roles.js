@@ -29,7 +29,7 @@
       if(location.hash && ['http:','https:'].includes(location.protocol)){
         const url=new URL(location.href);
         url.hash='';
-        history.replaceState(null,'',url.pathname+url.search);
+        history.replaceState(history.state,'',url.pathname+url.search);
       }
       window.scrollTo(0,0);
     });
@@ -754,7 +754,7 @@
     if(which==='favorites')window.OchaPFavoriteVenues?.mount(favorites,{date:issueDate,jumpToForecast});
     if(which==='results')showResults();if(which==='versus')showComparison();
     const current=new URL(location.href);if(which==='forecast')current.searchParams.delete('view');else current.searchParams.set('view',which);
-    if(location.protocol==='http:' || location.protocol==='https:') history.replaceState(null,'',current.pathname+current.search+current.hash);
+    if(location.protocol==='http:' || location.protocol==='https:') history.replaceState(history.state,'',current.pathname+current.search+current.hash);
     updateClosingSoon();
   }
 

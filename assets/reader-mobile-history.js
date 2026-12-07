@@ -22,7 +22,8 @@
   const reporterOf=a=>a?.dataset.ochapReporterActive==='gemi'?'gemi':'ocha';
   const linkedTarget=()=> {
     const target=document.getElementById(location.hash.slice(1));
-    return target?.matches('article[id][data-venue][data-race]')?target:null;
+    return target?.matches('article[id][data-venue][data-race]')
+      &&valid(venue,target.dataset.venue)&&valid(race,target.dataset.race)?target:null;
   };
   function capture() {
     if (!valid(venue,venue.value) || !valid(race,race.value)) return;
@@ -43,11 +44,10 @@
     // A direct race link is authoritative, even when a different entry was saved.
     const useSaved=owns&&(!linked||saved.venue===linked.dataset.venue&&saved.race===linked.dataset.race);
     const invalid=!valid(venue,venue.value)||!valid(race,race.value);
-    if(!useSaved&&!invalid)return;
+    if(!linked&&!useSaved&&!invalid)return;
     let changed=false;
     for (const [el,name] of [[venue,'venue'],[race,'race']]) {
-      const value=useSaved?saved[name]:valid(el,el.value)?el.value:
-        valid(el,linked?.dataset[name])?linked.dataset[name]:
+      const value=linked?linked.dataset[name]:useSaved?saved[name]:valid(el,el.value)?el.value:
         saved?.date===date&&valid(el,saved[name])?saved[name]:
         valid(el,'all')?'all':null;
       if(value!==null&&el.value!==value){el.value=value;changed=true;}
@@ -67,11 +67,31 @@
   }
   const boot=window.__OCHAP_READER_HISTORY_ENTRY__;
   // The boot snapshot is consumed only once, never on a later same-document traversal.
-  if(boot?.date===date)requestAnimationFrame(()=>{recover(boot);capture();});
-  // Save explicit changes before same-document link navigation as well as pagehide.
+  if(boot?.date===date||linkedTarget())requestAnimationFrame(()=>{
+    if(!forecast())return;
+    recover(boot);
+    capture();
+  });
+  const raceLink=e=>e.target.closest?.('a.racejump[href^="#"]');
+  // The archived link handler changes filters before the browser creates the next entry.
+  document.addEventListener('click',e=>{
+    if(e.isTrusted&&raceLink(e))capture();
+  },true);
   for(const el of [venue,race])el.addEventListener('input',e=>{if(e.isTrusted)capture();});
   document.addEventListener('click',e=>{
-    if(e.isTrusted&&e.target.closest?.('button,a,summary'))capture();
+    if(!e.isTrusted||!e.target.closest?.('button,a,summary'))return;
+    const link=raceLink(e);
+    if(link&&!e.defaultPrevented){
+      // Clicking the active hash does not create an entry or fire hashchange.
+      if(link.hash===location.hash)recover(history.state?.[key]);
+      return;
+    }
+    capture();
+  });
+  window.addEventListener('hashchange',()=>{
+    if(!forecast()||!linkedTarget())return;
+    recover(history.state?.[key]);
+    capture();
   });
   window.addEventListener('pagehide',capture);
   window.addEventListener('pageshow',e=>{
