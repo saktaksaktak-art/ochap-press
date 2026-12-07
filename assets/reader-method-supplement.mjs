@@ -93,8 +93,13 @@ export function mount(root, races, day) {
       gemi?.getAttribute('aria-pressed')==='true'&&ocha?.getAttribute('aria-pressed')==='false'?'gemi':null;
     const declared=a.dataset.ochapReporterActive;
     const reporter=explicit&&(!declared||declared===explicit)?explicit:null;
-    const entry=[...a.querySelectorAll('.copy > details')].find(d=>/^01\s+出走表/.test(text(d.querySelector(':scope > summary'))));
-    const section=[...a.querySelectorAll('.copy > details')].find(d=>/^02\s.*決まり手$/.test(text(d.querySelector(':scope > summary'))));
+    // Compact reader moves the original 01/02 details into its own docket.
+    // Accept only these two Ocha-owned structural paths, not Gemi or arbitrary descendants.
+    const details=[...a.querySelectorAll(':scope > .copy > details, :scope > .copy > .compact-docket > details')];
+    const entries=details.filter(d=>/^01\s+出走表/.test(text(d.querySelector(':scope > summary'))));
+    const sections=details.filter(d=>/^02\s.*決まり手$/.test(text(d.querySelector(':scope > summary'))));
+    const entry=entries.length===1?entries[0]:null;
+    const section=sections.length===1?sections[0]:null;
     const table=section?.querySelector('.ochap-method-table');
     const wrap=table?.closest('.ochap-method-section');
     const rows=[...(table?.tBodies[0]?.rows??[])];

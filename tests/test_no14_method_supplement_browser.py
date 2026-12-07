@@ -28,6 +28,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
     page.on("pageerror",lambda e:errors.append(str(e)))
     url=base+"?date="+DAY
     page.goto(url)
+    # Verify the real compact reader moved both original sections before checking supplements.
+    expect(page.locator("#v10-r1 > .copy > .compact-docket > details")).to_have_count(2,timeout=30000)
     expect(page.locator(".ochap-method-supplement")).to_have_count(108,timeout=30000)
     assert set(page.locator("article:has(.ochap-method-supplement)").evaluate_all("(aa)=>aa.map(a=>a.id)"))==set(payload["races"])
     for rid in payload["races"]:
