@@ -2,8 +2,15 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>予想成績ヒートマップ｜お茶P新聞</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f8fb;color:#182a43;font:14px/1.55 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:12px}header{border-bottom:2px solid #193450;margin-bottom:14px;padding:12px 0}h1{font-size:1.4rem;margin:8px 0}h2{font-size:1.05rem}a{color:#164f80}section{background:white;border:1px solid #d5dce5;padding:10px;border-radius:8px;margin:12px 0}button,select{font:inherit;color:inherit;border:1px solid #9da9b8;border-radius:5px;background:white;padding:7px}button[aria-pressed=true]{background:#193450;color:white}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #3469bd;outline-offset:2px}.controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.matrix{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:1px;font-variant-numeric:tabular-nums}.matrix th:first-child{width:49px;text-align:left}.matrix th{font-size:11px;white-space:nowrap}.matrix td{padding:0}.cell{width:100%;padding:0;border:0;height:30px;min-height:30px;font-size:11px;border-radius:2px;white-space:nowrap}.cell[aria-current=true]{outline:2px solid #132f58;outline-offset:-2px}.b0{background:#b84545;color:white}.b1{background:#efb6ab;color:#442222}.b2{background:#e9e7df;color:#233349}.b3{background:#9ed3b5;color:#12382a}.b4{background:#217c53;color:white}.muted{background:#e3e6eb;color:#667080}.legend{display:flex;gap:4px;flex-wrap:wrap;font-size:11px;margin:8px 0}.legend span{padding:3px 5px;border-radius:3px}.note{color:#536277;font-size:12px}.detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.detail p{margin:0;background:#f4f6f9;padding:8px}.detail strong{display:block;font-size:1.1rem}.rank{width:100%;border-collapse:collapse}.rank td,.rank th{border-bottom:1px solid #dce2e8;padding:5px;text-align:right}.rank td:first-child,.rank th:first-child{text-align:left}@media(max-width:450px){main{padding:5px}section{padding:5px}.matrix{border-spacing:1px}.matrix th:first-child{width:41px}.matrix th{font-size:9px}.cell{font-size:9px;height:29px;min-height:29px}.controls button{font-size:12px;padding:6px}.note{font-size:11px}}
-.cell{height:auto;min-height:40px;white-space:normal;line-height:1.15}.cell span,.cell small{display:block;overflow-wrap:anywhere}.cell small{font-size:9px;margin-top:2px}.cell.low,.legend .low{background:#edf0f3;color:#36465a;border:1px dashed #a2aebc}.cell.filtered,.legend .filtered{background:#f3f4f6;color:#687585;border:1px dotted #a2aebc}.aggregate{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.aggregate td,.aggregate th{border-bottom:1px solid #dce2e8;text-align:right;padding:3px;overflow-wrap:anywhere}.aggregate th:first-child{text-align:left;width:55px}.aggregate .cell{min-height:32px}.rank{table-layout:fixed}.rank td,.rank th{overflow-wrap:anywhere}@media(max-width:450px){.cell{min-height:36px;font-size:9px}.cell small{font-size:8px}.matrix th:first-child{width:39px}.aggregate{font-size:10px}.aggregate td,.aggregate th{padding:2px}.aggregate th:first-child{width:39px}.rank{font-size:11px}}</style></head><body><main><header><a href="./index.html">お茶P新聞へ戻る</a><h1>予想成績ヒートマップ</h1><p id="meta" class="note" role="status">正式BC集計を読み込み中…</p></header>
-<section id="panel" hidden><h2 id="viewTitle">全国24場 × 1〜12R</h2><div class="controls" id="viewModes" aria-label="集計区分"></div><div class="controls" id="controls" aria-label="指標"></div><label><input type="checkbox" id="min"><span id="minText">評価母数10R以上の区分だけ表示</span></label><div id="legend" class="legend"></div><p class="note">交差表は整数％（小数切捨て）、集約表・詳細は小数1桁切捨て。セル下段は評価母数R（的中率は精度評価対象、回収率・サンプル数は対象R）。淡色は10R未満。—は対象なし／分母0、少は絞込対象外。タップで詳細を確認できます。</p><table class="matrix" id="matrix" aria-label="レース場・レース番号別成績"></table></section>
+.cell{height:auto;min-height:40px;white-space:normal;line-height:1.15}.cell span,.cell small{display:block;overflow-wrap:anywhere}.cell small{font-size:9px;margin-top:2px}.cell.low,.legend .low{background:#edf0f3;color:#36465a;border:1px dashed #a2aebc}.cell.filtered,.legend .filtered{background:#f3f4f6;color:#687585;border:1px dotted #a2aebc}.aggregate{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.aggregate td,.aggregate th{border-bottom:1px solid #dce2e8;text-align:right;padding:3px;overflow-wrap:anywhere}.aggregate th:first-child{text-align:left;width:55px}.aggregate .cell{min-height:32px}.rank{table-layout:fixed}.rank td,.rank th{overflow-wrap:anywhere}@media(max-width:450px){.cell{min-height:36px;font-size:9px}.cell small{font-size:8px}.matrix th:first-child{width:39px}.aggregate{font-size:10px}.aggregate td,.aggregate th{padding:2px}.aggregate th:first-child{width:39px}.rank{font-size:11px}}/* No.12-B: keep the full matrix, offer a readable six-column alternative. */
+#matrixRange[hidden]{display:none}
+#matrixRange button,#viewModes button,#controls button,#resetDetail{min-height:44px}
+.matrix .cell{min-height:44px}
+.matrix.matrix-half .cell{font-size:12px}
+.matrix.matrix-half .cell small{font-size:10px}
+.matrix.matrix-half th{font-size:11px}
+</style></head><body><main><header><a href="./index.html">お茶P新聞へ戻る</a><h1>予想成績ヒートマップ</h1><p id="meta" class="note" role="status">正式BC集計を読み込み中…</p></header>
+<section id="panel" hidden><h2 id="viewTitle">全国24場 × 1〜12R</h2><div class="controls" id="viewModes" aria-label="集計区分"></div><div class="controls" id="controls" aria-label="指標"></div><div class="controls" id="matrixRange" aria-label="表示するレース番号"></div><label><input type="checkbox" id="min"><span id="minText">評価母数10R以上の区分だけ表示</span></label><div id="legend" class="legend"></div><p class="note">交差表は整数％（小数切捨て）、集約表・詳細は小数1桁切捨て。セル下段は評価母数R（的中率は精度評価対象、回収率・サンプル数は対象R）。淡色は10R未満。—は対象なし／分母0、少は絞込対象外。タップで詳細を確認できます。</p><table class="matrix" id="matrix" aria-label="レース場・レース番号別成績"></table></section>
 <section id="details" hidden><h2 id="detailTitle">全国集計</h2><button type="button" id="resetDetail">全国集計に戻る</button><p class="note">初期表示は全国集計。ヒートマップのセルをタップすると、該当する場・Rの詳細に切り替わります。</p><p id="detailStatus" class="note"></p><div id="detail" class="detail" aria-live="polite"></div></section><section id="rankpanel" hidden><h2>表示指標の上位10区分（評価母数10R以上・参考）</h2><table class="rank" id="rank"></table><p id="rankStatus" class="note"></p></section><p class="note">お茶P M0・正式BC第2期の記録に基づく研究用集計。3連単は本線、2連単は本線からの投影。各買い目100円、払戻・返還を回収率に含め、恵まれ等の精度評価対象外は的中率の分母から除外します。過去の成績は将来の成績を保証しません。少数標本・多重比較に注意してください。10Rは表示上の参考基準であり、優位性の証明ではありません。購入額・払戻は保存集計値を使用し、個別返還内訳・未確認精算件数はこのJSONからは識別できません。</p><p class="note">集計元：おちゃっぴーの正式BCのみ。Gemi兄の新聞参考戦績は別集計であり、このページには混在させません。記者別参考ヒートマップは未提供です。</p></main>
 <script>
 (function boot(document,fetch,api){
@@ -11,21 +18,24 @@
   const $=id=>document.getElementById(id),make=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;};
   const {metrics,denom,value,fmt,band,reason,rows,ranked,validate,meta}=api;
   const modes={matrix:'場×R',venue:'開催場別',race:'レース番号別'};
-  let data,metric='roi',mode='matrix',selected=null;
+  let data,metric='roi',mode='matrix',selected=null,range='all';
   function btn(label,active,click){const b=make('button',label);b.type='button';b.setAttribute('aria-pressed',String(active));b.onclick=click;return b;}
   function th(label,scope='col'){const h=make('th',label);h.scope=scope;return h;}
   function render(){
     const [label,bounds]=metrics[metric],filtered=$('min').checked,units=metric==='n'?'R':'%';
     $('viewModes').replaceChildren(...Object.entries(modes).map(([k,l])=>btn(l,k===mode,()=>{mode=k;selected=null;render();})));
     $('controls').replaceChildren(...Object.entries(metrics).map(([k,m])=>btn(m[0],k===metric,()=>{metric=k;render();})));
+    $('matrixRange').hidden=mode!=='matrix';
+    $('matrixRange').replaceChildren(...[['all','全12R'],['first','1〜6R（拡大）'],['second','7〜12R（拡大）']].map(([k,l])=>btn(l,k===range,()=>{range=k;render();})));
+    const start=range==='second'?6:0,end=range==='all'?12:start+6;
     $('viewTitle').textContent=mode==='matrix'?'全国24場 × 1〜12R':mode==='venue'?'全国24場別集約':'全国1〜12R別集約';
     $('minText').textContent='評価母数10R以上の区分だけ表示';
     $('legend').replaceChildren(...bounds.concat(Infinity).map((x,i)=>{const e=make('span',i===0?'< '+x+units:i===4?'≥ '+bounds[3]+units:bounds[i-1]+'以上 '+x+'未満'+units);e.className='b'+i;return e;}));
     for(const [cls,label] of [['low','淡色：評価母数10R未満'],['muted','—：対象0R・分母0'],['filtered','少：絞込対象外']]){const s=make('span',label);s.className=cls;$('legend').append(s);}
     const t=$('matrix'),head=make('thead'),hr=make('tr'),body=make('tbody'),entries=rows(data,mode);
-    t.className=mode==='matrix'?'matrix':'aggregate';
+    t.className=mode==='matrix'?(range==='all'?'matrix':'matrix matrix-half'):'aggregate';
     hr.append(th(mode==='race'?'番号':'場名'));
-    if(mode==='matrix'){for(let r=1;r<=12;r++)hr.append(th(r+'R'));}else for(const l of [label,'対象R','評価母数','投資','払戻・返還'])hr.append(th(l));
+    if(mode==='matrix'){for(let r=start+1;r<=end;r++)hr.append(th(r+'R'));}else for(const l of [label,'対象R','評価母数','投資','払戻・返還'])hr.append(th(l));
     head.append(hr);
     function cell(entry){
       const {c,id}=entry,why=reason(c,metric,filtered),hidden=filtered&&denom(c,metric)<10&&value(c,metric)!==null;
@@ -40,7 +50,7 @@
       b.onclick=()=>{selected=entry;t.querySelector('[aria-current]')?.removeAttribute('aria-current');b.setAttribute('aria-current','true');detail();};
       const td=make('td');td.append(b);return td;
     }
-    if(mode==='matrix')for(let i=0;i<24;i++){const tr=make('tr');tr.append(th(data.venues[i].name,'row'));entries.slice(i*12,(i+1)*12).forEach(e=>tr.append(cell(e)));body.append(tr);}
+    if(mode==='matrix')for(let i=0;i<24;i++){const tr=make('tr');tr.append(th(data.venues[i].name,'row'));entries.slice(i*12+start,i*12+end).forEach(e=>tr.append(cell(e)));body.append(tr);}
     else for(const e of entries){const tr=make('tr');tr.append(th(e.label,'row'),cell(e));for(const x of [e.c.n+'R',denom(e.c,metric)+'R',e.c.stake_yen.toLocaleString('ja-JP')+'円',e.c.return_yen.toLocaleString('ja-JP')+'円'])tr.append(make('td',x));body.append(tr);}
     t.replaceChildren(head,body);detail();
     const rank=$('rank'),rh=make('tr');['区分','対象','評価母数','成績'].forEach(s=>rh.append(th(s)));
