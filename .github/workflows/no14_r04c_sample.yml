@@ -1,0 +1,34 @@
+name: No14 R04C one-shot official K sample
+on:
+  push:
+    branches: [no14-r04c-k-sample-20261208]
+    paths:
+      - 'scripts/verify_official_k_sample.py'
+      - '.github/workflows/no14_r04c_sample.yml'
+permissions:
+  contents: read
+concurrency:
+  group: no14-r04c-k-sample-20261208
+  cancel-in-progress: false
+jobs:
+  sample:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate only the pinned official K sample
+        run: python scripts/verify_official_k_sample.py "$RUNNER_TEMP/ochap-k-sample"
+      - name: Preserve isolated sample and receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: no14-r04c-k-sample-20261206
+          path: ${{ runner.temp }}/ochap-k-sample/
+          if-no-files-found: error
+          retention-days: 7
