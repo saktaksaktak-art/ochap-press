@@ -13,7 +13,7 @@
     if(slot?.pending)return slot.pending;
     if(slot?.value&&now()-slot.at<10000)return Promise.resolve(slot.value);
     slot={};results.set(date,slot);
-    slot.pending=(async()=>{
+    slot.pending=Promise.resolve().then(async()=>{
       try{
         const response=await fetch('./data/public-results/'+date+'.json',{cache:'no-store'});
         if(!response.ok)return null;
@@ -22,7 +22,7 @@
         slot.value=doc;slot.at=now();return doc;
       }catch(_){return null;}
       finally{slot.pending=null;if(!slot.value&&results.get(date)===slot)results.delete(date);}
-    })();
+    });
     return slot.pending;
   }
   const validPath=(date,path)=>validDate(date)&&(path==='data/gemi/'+date+'.json'||path==='data/gemi/'+date+'.json.gz.b64.txt');
@@ -47,16 +47,16 @@
     if(old?.value)return Promise.resolve(old.value);
     if(old?.failedAt!==undefined&&now()-old.failedAt<10000)return Promise.resolve(null);
     const slot={};gemi.set(key,slot);
-    slot.pending=(async()=>{
+    slot.pending=Promise.resolve().then(async()=>{
       try{
         const value=await decodeGemi(path,date);
         if(!value)return null;
         slot.value=value;
-        window.dispatchEvent(new CustomEvent('ochap:gemi-transport-ready',{detail:{date,path,doc:value.doc}}));
+        try{window.dispatchEvent(new CustomEvent('ochap:gemi-transport-ready',{detail:{date,path,doc:value.doc}}));}catch(_){}
         return value;
       }catch(_){return null;}
       finally{slot.pending=null;if(!slot.value)slot.failedAt=now();}
-    })();
+    });
     return slot.pending;
   }
   window.OchaPReaderTransport=Object.freeze({readResult,readGemi,validPath});
