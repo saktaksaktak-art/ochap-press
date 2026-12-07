@@ -1,0 +1,21 @@
+name: K07 independent isolated receiver
+on:
+  push:
+    branches: [fix/no11-k07-receiver-isolated]
+permissions:
+  contents: read
+jobs:
+  receiver:
+    if: github.ref == 'refs/heads/fix/no11-k07-receiver-isolated'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Independent local Git receiver and fixed candidate identity
+        run: python3 tests/test_no11_k07_receiver.py
