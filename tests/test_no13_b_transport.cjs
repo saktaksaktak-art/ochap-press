@@ -77,7 +77,7 @@ test('actual SHA evidence stays bound to exact indexed bytes',async()=>{
     vm.runInContext(hit,s.ctx);
     const a=await s.window.OchaPHitReporters.load(day);
     if(pin===sha)assert.equal(a['v1-r1']?.gemiTiming.verified_public_sha256,sha);
-    else assert.equal(a['v1-r1'],undefined);
+    else {assert.equal(a['v1-r1']?.gemiTiming.verified_public_sha256,undefined);assert.equal(a['v1-r1']?.gemi.main[0],'1-2-3');}
   }
 });
 test('plain legacy indexed payload retains exact bytes without gzip support',async()=>{
