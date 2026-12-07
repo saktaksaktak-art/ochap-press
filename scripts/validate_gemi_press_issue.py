@@ -20,6 +20,8 @@ from typing import Any, Dict, List, Optional
 
 from build_and_verify_shared_m0_input import compute_canonical_payload_sha256, extract_html_article_ids
 
+from gemi_v8_contract import V8, check_v8, check_addition
+
 TRIFECTA_RE = re.compile(r"^([1-6])-([1-6])-([1-6])$")
 # Disallow contradictory author labels in Gemini's own editorial text.
 WRONG_AUTHOR_LABEL_RE = re.compile(r"(?:おちゃっぴー|お茶P記者|ChatGPT|🍵P)(?:の|による)?\s*予想")
@@ -46,6 +48,8 @@ def validate_gemi_issue(
     gemi_json_path: Path,
     shared_input_path: Path,
     original_html_path: Optional[Path] = None,
+    previous_gemi_path: Optional[Path] = None,
+    previous_gemi_sha256: Optional[str] = None,
 ) -> Dict[str, Any]:
     errors: List[str] = []
     warnings: List[str] = []
@@ -57,6 +61,39 @@ def validate_gemi_issue(
 
     gemi = json.loads(raw_gemi_text)
     shared = json.loads(shared_input_path.read_text(encoding="utf-8"))
+
+    # V8 has a Gate0 full-byte identity, not the old canonical-only contract.
+    # This legacy CLI cannot establish the independent receipt or official
+    # manifest; never turn shape/self-reported hashes into publication approval.
+    if gemi.get("schema_version") == V8:
+        try:
+            ids = (extract_html_article_ids(original_html_path) if original_html_path is not None
+                   else shared.get("article_ids_order", []))
+            count = check_v8(gemi, ids)
+            if gemi.get("date") != shared.get("date"):
+                raise ValueError("shared date mismatch")
+            if hashlib.sha256(shared_input_path.read_bytes()).hexdigest() != gemi["shared_input"]["sha256"]:
+                raise ValueError("Gate0 full-byte SHA mismatch")
+            if bool(previous_gemi_path) != bool(previous_gemi_sha256):
+                raise ValueError("previous file and independently pinned SHA required together")
+            if previous_gemi_path:
+                old = previous_gemi_path.read_bytes()
+                if hashlib.sha256(old).hexdigest() != previous_gemi_sha256:
+                    raise ValueError("previous public bytes SHA mismatch")
+                check_addition(json.loads(old), gemi)
+            for rid, rec in gemi["races"].items():
+                editorial = {k:rec.get(k) for k in ("reason","scenarios","st_comment","first_mark","navi_details")}
+                if WRONG_AUTHOR_LABEL_RE.search(json.dumps(editorial,ensure_ascii=False)):
+                    raise ValueError(rid+": wrong author label")
+        except (ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
+            errors.append(str(exc))
+        return {"passed": False, "structure_passed": not errors,
+                "status": "REJECTED" if errors else "UNVERIFIED_HOLD",
+                "publication_authorized": False, "errors": errors,
+                "warnings": ["Independent freeze receipt, official race manifest and Gate0 canonical verification required."],
+                "gemi_file_sha256": hashlib.sha256(gemi_json_path.read_bytes()).hexdigest()}
+    if previous_gemi_path or previous_gemi_sha256:
+        errors.append("Previous-issue comparison is supported only for v8")
 
     # 1. Top-level checks
     if gemi.get("schema_version") not in ("1.0", "1.1"):
@@ -186,9 +223,11 @@ def main() -> int:
     parser.add_argument("--gemi-json", type=Path, required=True)
     parser.add_argument("--shared-input", type=Path, required=True)
     parser.add_argument("--original-html", type=Path, default=None)
+    parser.add_argument("--previous-gemi-json", type=Path, default=None)
+    parser.add_argument("--previous-gemi-sha256", default=None)
     args = parser.parse_args()
 
-    res = validate_gemi_issue(args.gemi_json, args.shared_input, args.original_html)
+    res = validate_gemi_issue(args.gemi_json, args.shared_input, args.original_html, args.previous_gemi_json, args.previous_gemi_sha256)
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res["passed"] else 1
 

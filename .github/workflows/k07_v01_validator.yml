@@ -1,0 +1,24 @@
+name: K07 V01 validator regression
+on:
+  pull_request:
+    paths:
+      - 'scripts/gemi_v8_contract.py'
+      - 'scripts/validate_gemi_press_issue.py'
+      - 'scripts/check_gemi_publication.py'
+      - 'tests/test_k07_v01_contract.py'
+      - '.github/workflows/k07_v01_validator.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.head_ref == 'k07-v01-v8-validator-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: New validator regressions
+        run: python3 tests/test_k07_v01_contract.py -v
+      - name: Read-only publication compatibility
+        run: python3 scripts/check_gemi_publication.py
