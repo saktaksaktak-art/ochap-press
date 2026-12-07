@@ -1,0 +1,36 @@
+name: No13 B reader transport delta
+on:
+  pull_request:
+    paths:
+      - 'assets/reader-transport.js'
+      - 'assets/hit-reporters.js'
+      - 'assets/gemi-reporter.js'
+      - 'assets/forecast-settlement.js'
+      - 'assets/press-roles.js'
+      - 'assets/consensus.js'
+      - 'assets/special-races.js'
+      - 'index.html'
+      - 'tests/test_no13_b_transport.cjs'
+      - '.github/workflows/no13_b_transport.yml'
+permissions:
+  contents: read
+jobs:
+  transport:
+    if: github.head_ref == 'no13-b-reader-transport-20261207'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: No13-B delta
+        run: node --test tests/test_no13_b_transport.cjs
+      - name: Existing affected attribution and category checks
+        run: |
+          node scripts/test_hit_reporters.js
+          node scripts/test_consensus_categories.js
+          node scripts/test_special_races.js
+          node scripts/test_cancellation_reader.js

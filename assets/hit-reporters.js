@@ -82,25 +82,32 @@
   async function load(date) {
     if (date !== window.__OCHAP_SELECTED_DATE__) return null;
     if (pending.has(date)) return pending.get(date);
+    let retryable=false;
     const request = (async () => {
       const forecasts = Object.fromEntries(Object.entries(ocha).map(([id,bets])=>[id,{ocha:bets,meta:metadata[id]}]));
       const issue = window.__OCHAP_ISSUE_INDEX__?.issues?.find(x=>x.date===date);
       const path = issue?.gemi_json;
       if (!path || !/^data\/gemi\/[\d-]+\.json(?:\.gz\.b64\.txt)?$/.test(path)) return forecasts;
       try {
+        let jsonBytes,doc;
+        if(window.OchaPReaderTransport){
+          const shared=await window.OchaPReaderTransport.readGemi(date,path);
+          if(!shared){retryable=true;return forecasts;}
+          ({bytes:jsonBytes,doc}=shared);
+        }else{
         const response = await fetch('./'+path,{cache:'no-store'});
-        if (!response.ok) return forecasts;
-        let jsonBytes;
+        if (!response.ok) {retryable=true;return forecasts;}
         if (path.endsWith('.gz.b64.txt')) {
           const ascii = (await response.text()).replace(/\s+/g,'');
-          if (!/^[A-Za-z0-9+/=]+$/.test(ascii) || !('DecompressionStream' in window)) return forecasts;
+          if (!/^[A-Za-z0-9+/=]+$/.test(ascii) || !('DecompressionStream' in window)) {retryable=true;return forecasts;}
           const bytes = Uint8Array.from(atob(ascii),c=>c.charCodeAt(0));
           jsonBytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
         } else {
           jsonBytes = await response.arrayBuffer();
         }
-        const doc = JSON.parse(new TextDecoder().decode(jsonBytes));
-        if (doc.date !== date || doc.reporter !== 'gemi' || !doc.races || Array.isArray(doc.races)) return forecasts;
+        doc = JSON.parse(new TextDecoder().decode(jsonBytes));
+        }
+        if (doc.date !== date || doc.reporter !== 'gemi' || !doc.races || Array.isArray(doc.races)) {retryable=true;return forecasts;}
         // A completed publication receipt may coexist with an older pending flag
         // preserved by the publisher. Only a dated, observed receipt clears it.
         const firstPublication = issue.gemi_first_publication_confirmed_at_jst || issue.gemi_publication_timing_checked_at;
@@ -134,10 +141,11 @@
             Object.assign(forecasts[id] ||= {},{gemi:bets,gemiTiming});
           }
         }
-      } catch (_) { /* Missing input stays unknown rather than an attributed miss. */ }
+      } catch (_) { retryable=true; /* Missing input stays unknown rather than an attributed miss. */ }
       return forecasts;
     })();
     pending.set(date,request);
+    request.then(()=>{if(retryable&&pending.get(date)===request)pending.delete(date);});
     return request;
   }
   // Three-category tickets retain the existing independent-purchase policy:

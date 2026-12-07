@@ -86,7 +86,9 @@
   }
   let performance = null;
 
-  async function fetchJson(url) {
+  async function fetchJson(url,force=false) {
+    const dated=/^\.\/data\/public-results\/(\d{4}-\d{2}-\d{2})\.json$/.exec(url);
+    if(dated&&window.OchaPReaderTransport)return window.OchaPReaderTransport.readResult(dated[1],{force});
     const r = await fetch(url, {cache: 'no-store'});
     if (!r.ok) return null;
     return r.json();
@@ -179,6 +181,7 @@
     } catch (_) { return false; }
   }
   // Keep filters stable across the 90-second live refresh; reset on a date change.
+  let lastGoodResultsDate=null,lastGoodResultsChecked=-Infinity;
   let resultsSelections = { date:null, session:'all', venue:'all', band:'all', type:'all' };
   function verifiedSession(x) {
     // Do not guess morning/day/night from venue alone; racing sessions can change.
@@ -187,19 +190,30 @@
     return ({morning:'morning',day:'day',night:'night',
       'モーニング':'morning','デイ':'day','ナイター':'night'})[key] || 'unknown';
   }
-  async function showResults() {
+  async function showResults(force=false) {
     const date = resultsDate();
     const serial = ++resultsFetchSerial;
     if (resultsSelections.date !== date) {
       resultsSelections = {date,session:'all',venue:'all',band:'all',type:'all'};
     }
-    if(results.dataset.liveResultsDate!==date)results.replaceChildren(h2('結果速報'),p('結果を読み込み中…','public-status'));
+    if(lastGoodResultsDate!==date){lastGoodResultsDate=null;lastGoodResultsChecked=-Infinity;}
+    if(results.dataset.liveResultsDate!==date&&lastGoodResultsDate!==date)results.replaceChildren(h2('結果速報'),p('結果を読み込み中…','public-status'));
     results.setAttribute('aria-busy','true');
     const [data, forecasts] = await Promise.all([
-      fetchJson('./data/public-results/' + date + '.json').catch(() => null),
+      fetchJson('./data/public-results/' + date + '.json',force).catch(() => null),
       loadForecasts(date)
     ]);
     if (serial !== resultsFetchSerial || results.hidden) return;
+    const incomingChecked=Date.parse(data?.checked_at_jst);
+    const validFeed=data?.schema_version==='1.0'&&data.date===date&&Array.isArray(data.races);
+    if((!validFeed||(Number.isFinite(incomingChecked)&&incomingChecked<lastGoodResultsChecked))&&lastGoodResultsDate===date){
+      results.setAttribute('aria-busy','false');
+      let note=results.querySelector(':scope > .ochap-result-stale');
+      if(!note){note=p('速報の更新に失敗しました。前回取得分を表示しています。','public-note ochap-result-stale');results.prepend(note);}
+      return;
+    }
+    results.querySelector(':scope > .ochap-result-stale')?.remove();
+    if(validFeed){lastGoodResultsDate=date;if(Number.isFinite(incomingChecked))lastGoodResultsChecked=incomingChecked;}
     const entries = data && data.schema_version === '1.0' && data.date === date && Array.isArray(data.races)
       ? data.races.filter(x=>validBulletinRow(x,date)) : [];
     results.setAttribute('aria-busy','false');
@@ -209,7 +223,7 @@
       if(serial!==resultsFetchSerial||results.hidden)return;
       window.OchaPLiveResults.mount(results,{date,rows:entries,forecasts,
         issue:issueFor(date),specials,
-        updatedAt:data?.checked_at_jst,onRefresh:showResults});
+        updatedAt:data?.checked_at_jst,onRefresh:()=>showResults(true)});
       return;
     }
     const issue = window.__OCHAP_ISSUE_INDEX__?.issues?.find(x=>x.date===date);

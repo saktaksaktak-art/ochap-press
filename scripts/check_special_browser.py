@@ -27,7 +27,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     # Read the unmodified production index, including real first-publication evidence.
     page.goto(url + "2026-11-16")
     expect(page.locator("#v18-r1")).to_be_visible()
-    expect(page.locator('script[src*="20261116-editorial-clean"]')).to_have_count(1)
+    expect(page.locator('script[src$="/gemi-reporter.js"], script[src*="/gemi-reporter.js?"]')).to_have_count(1)
     expect(page.locator('article details[data-rich-key$=":sources"]')).to_have_count(0)
     expect(page.locator('#cards .special-badges')).to_have_count(12)
 
