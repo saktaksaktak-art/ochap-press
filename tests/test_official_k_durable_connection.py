@@ -20,10 +20,12 @@ class Memory:
 
 class Store:
     def __init__(self,role):
-        self.principal=self.folder=role
+        self.principal=role
+        self.folder=d.SEED_DRIVE["primary" if role=="a" else "standby"][0]
         self.objects={}
         self.fail=False
         self.creates=0
+    def seed(self): return b"zip"
     def read(self,name): return self.objects.get(name)
     def create(self,name,raw):
         self.creates+=1
@@ -38,7 +40,7 @@ class Tests(unittest.TestCase):
         self.day=d.PILOT[0]
         self.a,self.z=Store("a"),Store("z")
         with patch.object(d,"seed_from_zips",return_value=(b"seed",{})):
-            self.q.pin_seed(b"zip",b"zip")
+            self.q.pin_seed(self.a,self.z)
     def stage(self):
         self.q.intent(self.day)
         self.q.stage(self.day,200,d.BY_KEY[self.day].url,b"sample")
@@ -124,6 +126,31 @@ class Tests(unittest.TestCase):
         g=d.GitCAS(api)
         with self.assertRaises(ValueError): g.cas("b"*40,d.initial_state())
         self.assertEqual(calls,["GET","GET"])
+    def test_principal_rebinding_rejected(self):
+        self.stage()
+        self.z.principal="new"
+        with self.assertRaises(ValueError):
+            self.q.resume_storage(self.day,self.a,self.z,lambda *_:None)
+    def test_unresolved_intent_blocks_other_day(self):
+        self.q.intent(self.day)
+        with self.assertRaises(ValueError): self.q.intent(d.PILOT[1])
+    def test_durable_interval(self):
+        self.stage()
+        self.q.resume_storage(self.day,self.a,self.z,lambda *_:None)
+        self.q.release()
+        q=d.DurableQueue(self.b,"new-job")
+        q.acquire()
+        with self.assertRaises(ValueError): q.intent(d.PILOT[1])
+    def test_preflight_reads_no_state_writes(self):
+        before=self.b.rev
+        self.q.release()
+        before=self.b.rev
+        with patch.object(d,"seed_from_zips",return_value=(b"seed",{})):
+            report=d.read_only_preflight(self.b,{"primary":self.a,"standby":self.z},
+                     lambda svc,*_:svc)
+        self.assertTrue(report["dual_seed_readback"])
+        self.assertFalse(report["write_verified"])
+        self.assertEqual(self.b.rev,before)
     def test_s02_never_promoted(self):
         _,s=self.b.read()
         s["independent_authentication"]="PASS"

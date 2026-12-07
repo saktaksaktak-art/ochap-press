@@ -7,12 +7,13 @@ import base64
 import copy
 import json
 import re
+import urllib.request
 from datetime import datetime, timezone
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from official_k_initial_queue import (BY_KEY, SEED, SEED_SHA, SEED_ZIP_SHA,
-    MAX_BYTES, digest, require, seed_from_zips)
-from official_k_live_adapters import DriveStore
+    MAX_BYTES, MIN_INTERVAL, SEED_DRIVE, digest, require, seed_from_zips)
+from official_k_live_adapters import DriveStore, NoRedirect
 
 REPO = "saktaksaktak-art/ochap-hiyori"
 REF = "heads/official-k-queue-v1"
@@ -44,8 +45,12 @@ def decode(raw):
             "invalid state schema or trust status")
     require(set(state["days"]) <= set(PILOT), "unexpected day")
     seed = state["seed"]
-    require(seed is None or seed == {"date": SEED, "sha256": SEED_SHA,
-                                    "zip_sha256": SEED_ZIP_SHA}, "seed mismatch")
+    if seed is not None:
+        require(seed["date"] == SEED and seed["sha256"] == SEED_SHA
+                and seed["zip_sha256"] == SEED_ZIP_SHA
+                and set(seed["principals"]) == {"primary","standby"}
+                and all(re.fullmatch(r"[0-9a-f]{64}", p) for p in seed["principals"].values())
+                and len(set(seed["principals"].values())) == 2, "seed mismatch")
     for day, row in state["days"].items():
         require(row["phase"] in ("intent", "staged", "primary_saved", "preserved"),
                 "invalid phase")
@@ -69,6 +74,36 @@ def staged_bytes(row):
     require(0 < len(raw) <= MAX_BYTES and digest(raw) == row["sha256"]
             and len(raw) == row["receipt"]["bytes"], "staged digest mismatch")
     return raw
+
+def github_api(token):
+    """Use an existing, caller-supplied credential only; no redirect or token logging."""
+    require(isinstance(token,str) and token.strip(), "GitHub credential unavailable")
+    opener = urllib.request.build_opener(NoRedirect())
+    def api(method, path, body=None):
+        require(path == "/repos/"+REPO or path.startswith("/repos/"+REPO+"/git/"),
+                "API path outside private state repository")
+        require(method in ("GET","POST","PATCH"), "invalid API method")
+        request = urllib.request.Request("https://api.github.com"+path,
+            data=canonical(body) if body is not None else None, method=method,
+            headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json",
+                     "Content-Type":"application/json","X-GitHub-Api-Version":"2022-11-28"})
+        try:
+            with opener.open(request,timeout=30) as response:
+                raw = response.read(16_000_001)
+                require(len(raw)<=16_000_000,"API response too large")
+                return json.loads(raw)
+        except Exception:
+            raise ValueError("private queue API unavailable or conflict; HOLD") from None
+    return api
+
+def identities(primary, standby):
+    require(primary.folder == SEED_DRIVE["primary"][0]
+            and standby.folder == SEED_DRIVE["standby"][0]
+            and isinstance(primary.principal,str) and primary.principal
+            and isinstance(standby.principal,str) and standby.principal
+            and primary.principal != standby.principal, "principal or fixed folder conflict")
+    return {"primary":digest(primary.principal.encode()),
+            "standby":digest(standby.principal.encode())}
 
 class GitCAS:
     """GitHub Git Data API, existing authenticated request callable only.
@@ -162,9 +197,10 @@ def read_only_preflight(backend, services, store_factory=DriveStore):
     with TemporaryDirectory() as tmp:
         a = store_factory(services["primary"], "primary", Path(tmp))
         b = store_factory(services["standby"], "standby", Path(tmp))
-        require(a.principal != b.principal and a.folder != b.folder,
-                "same principal or folder")
+        principal_pins = identities(a,b)
         seed_from_zips(a.seed(), b.seed())
+        require(state["seed"] is None or state["seed"]["principals"] == principal_pins,
+                "persisted principal mismatch")
     return {"revision":h,"locked":state["lock"] is not None,
             "dual_seed_readback":True,"principal_separation":True,
             "independent_authentication":"HOLD","write_verified":False}
@@ -190,18 +226,27 @@ class DurableQueue:
         return self.change(lambda s:s.update(lock=None))
 
     def pin_seed(self, primary, standby):
-        seed_from_zips(primary, standby)
-        return self.change(lambda s:s.update(seed={"date":SEED,"sha256":SEED_SHA,
-                                                   "zip_sha256":SEED_ZIP_SHA}))
+        pins = identities(primary,standby)
+        seed_from_zips(primary.seed(), standby.seed())
+        seed = {"date":SEED,"sha256":SEED_SHA,"zip_sha256":SEED_ZIP_SHA,"principals":pins}
+        def apply(s):
+            require(s["seed"] is None or s["seed"] == seed, "seed or principal change refused")
+            s["seed"] = seed
+        return self.change(apply)
 
     def intent(self, day):
         def apply(s):
             require(day in PILOT and s["seed"] is not None, "day or seed not approved")
             require(day not in s["days"], "prior intent: no automatic repeat")
-            require(not any(r["phase"] in ("staged","primary_saved")
-                            for r in s["days"].values()), "resume staged day first")
+            require(not any(r["phase"] != "preserved" for r in s["days"].values()),
+                    "unresolved intent or staged day requires recovery")
+            now = datetime.now(timezone.utc)
+            for r in s["days"].values():
+                last = datetime.fromisoformat(r["receipt"]["received_at"])
+                require((now-last).total_seconds() >= MIN_INTERVAL,
+                        "durable minimum acquisition interval not met")
             s["days"][day] = {"phase":"intent","intent":{"day":day,"url":BY_KEY[day].url,
-                                "started_at":datetime.now(timezone.utc).isoformat()}}
+                                "started_at":now.isoformat()}}
         return self.change(apply)
 
     def stage(self, day, status, url, raw):
@@ -220,8 +265,8 @@ class DurableQueue:
         """No fetch path. Ambiguous create response must be reviewed before retry."""
         _, s = self.backend.read()
         require(s["lock"] == self.worker and day in PILOT, "exclusive owner required")
-        require(primary.principal != standby.principal and primary.folder != standby.folder,
-                "same principal or folder")
+        require(s["seed"] is not None and s["seed"]["principals"] == identities(primary,standby),
+                "persisted principal mismatch")
         r = s["days"][day]
         require(r["phase"] in ("staged","primary_saved"), "no durable raw; HOLD")
         raw = staged_bytes(r)
@@ -232,6 +277,7 @@ class DurableQueue:
             # Persist an attempt before create; if a create response is lost and
             # no object is visible, HOLD rather than risk an eventually visible duplicate.
             _, current = self.backend.read()
+            require(current["lock"] == self.worker, "exclusive owner lost")
             row = current["days"][day]
             got = store.read(name)
             if got is None:
@@ -252,6 +298,12 @@ class DurableQueue:
                     x["phase"] = "preserved"
                     del x["raw"]
             self.change(mark)
+
+def preflight_from_existing(env, roles, github_token):
+    """Read-only entrypoint; explicitly injected existing authentication only."""
+    backend = GitCAS(github_api(github_token))
+    services = oauth_services(env,roles)
+    return read_only_preflight(backend,services)
 
 def acquire_one(queue, day, fetch, *, approved=False):
     """Future pilot only; current workflow never invokes live transport."""
