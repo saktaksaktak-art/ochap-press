@@ -235,14 +235,14 @@
     return dated&&window.OchaPReaderTransport?window.OchaPReaderTransport.readResult(dated[1]):fetch(path,{cache:'no-store'}).then(r=>r.ok?r.json():null);
   };
   const tokyoDate=()=>new Date(Date.now()+9*60*60*1000).toISOString().slice(0,10);
-  async function mount(root,date){
+  async function mount(root,date,jumpToForecast){
     const previous=mounted.get(root);
     if(previous?.date===date){
       await previous.refresh?.();
       return;
     }
     if(previous?.timer)clearInterval(previous.timer);
-    const state={date};
+    const state={date,jumpToForecast};
     mounted.set(root,state);
     await renderDate(root,date,state);
   }
@@ -312,6 +312,13 @@
       rows.slice(page*12,page*12+12).forEach(r=>{
         const c=element('article',undefined,'public-card consensus-race');const head=element('div',undefined,'consensus-race-heading');
         head.append(element('h3',r.venue+' '+r.race_no+'R'),element('span',resultStatus(r,kind),'consensus-result'));c.append(head);
+        if(typeof state.jumpToForecast==='function'&&typeof r.race_id==='string'&&document.getElementById(r.race_id)){
+          const actions=element('div',undefined,'public-controls');
+          const open=element('button','予想詳報へ');open.type='button';open.style.minHeight='44px';
+          open.setAttribute('aria-label',r.venue+' '+r.race_no+'Rの予想詳報へ');
+          open.onclick=()=>{if(mounted.get(root)===state&&!root.hidden)state.jumpToForecast(r.race_id);};
+          actions.append(open);c.append(actions);
+        }
         if(r.result&&Array.isArray(r.result.order)&&r.result.order.length>=kind){
           const resultLine=element('div',undefined,'public-note');
           const prefix=ticketKey(kind),pop=r.result[prefix+'_popularity'];
