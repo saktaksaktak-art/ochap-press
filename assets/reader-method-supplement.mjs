@@ -84,7 +84,15 @@ export function mount(root, races, day) {
   const live=new Map();
   function sync(a){
     const old=live.get(a);
-    const reporter=a.dataset.ochapReporterActive;
+    // Old archive has no initial reporter attribute. Accept the explicit, initialized
+    // Ocha button state only; never assume an unknown reporter is Ocha.
+    const tabs=[...a.querySelectorAll(':scope > .ochap-report-tabs button')];
+    const ocha=tabs.find(b=>b.textContent.includes('お茶P'));
+    const gemi=tabs.find(b=>b.textContent.includes('Gemi兄'));
+    const explicit=ocha?.getAttribute('aria-pressed')==='true'&&gemi?.getAttribute('aria-pressed')==='false'?'ocha':
+      gemi?.getAttribute('aria-pressed')==='true'&&ocha?.getAttribute('aria-pressed')==='false'?'gemi':null;
+    const declared=a.dataset.ochapReporterActive;
+    const reporter=explicit&&(!declared||declared===explicit)?explicit:null;
     const entry=[...a.querySelectorAll('.copy > details')].find(d=>/^01\s+出走表/.test(text(d.querySelector(':scope > summary'))));
     const section=[...a.querySelectorAll('.copy > details')].find(d=>/^02\s.*決まり手$/.test(text(d.querySelector(':scope > summary'))));
     const table=section?.querySelector('.ochap-method-table');
@@ -126,7 +134,7 @@ export function mount(root, races, day) {
     for(const m of records){const a=m.target.closest?.('article[data-venue][data-race]');if(a)touched.add(a);}
     touched.forEach(sync);
   });
-  observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['data-ochap-reporter-active']});
+  observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['data-ochap-reporter-active','aria-pressed']});
   scan();
   return ()=>{observer.disconnect();for(const x of live.values())x.remove();live.clear();};
 }

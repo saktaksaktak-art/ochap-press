@@ -4,6 +4,10 @@ on:
     paths:
       - 'assets/reader-method-supplement.mjs'
       - 'tests/test_no14_method_supplement.mjs'
+      - 'tests/test_no14_method_supplement_browser.py'
+      - 'assets/reader-method-supplement-boot.mjs'
+      - 'data/method-supplements/2026-12-07.json'
+      - 'index.html'
       - '.github/workflows/no14_r04_b1_method_supplement.yml'
 permissions:
   contents: read
@@ -19,3 +23,8 @@ jobs:
       - run: node --check assets/reader-method-supplement.mjs
       - run: node --test tests/test_no14_method_supplement.mjs
       - run: bash scripts/check_press_ui_lock.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --quiet playwright
+      - run: python tests/test_no14_method_supplement_browser.py
