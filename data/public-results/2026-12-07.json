@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2026-12-07",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2026-12-07T21:08:33+09:00",
+  "checked_at_jst": "2026-12-07T22:49:15+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -4424,8 +4424,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 1320,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261207.json",
       "source_observed_at_jst": "2026-12-07T21:08:33+09:00",
       "api_result": {
@@ -4588,7 +4588,23 @@
       "trifecta_popularity": 4,
       "exacta_popularity": 2,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261207&jcd=07&rno=12",
-      "popularity_observed_at_jst": "2026-12-07T21:48:49+09:00"
+      "popularity_observed_at_jst": "2026-12-07T21:48:49+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261207&jcd=07",
+      "official_html_sha256": "ea3f50333a44737579b09fd05526c20431fdcdd18a7924617ebb6989fc52f72e",
+      "source_confirmed_at_jst": "2026-12-07T22:49:05+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          4,
+          5
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 1320,
+        "exacta_payout_yen": 350,
+        "refund_boats": [],
+        "race_no": 12
+      }
     },
     {
       "venue": "常滑",
@@ -25368,5 +25384,5 @@
     }
   ],
   "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
-  "result_changed_at_jst": "2026-12-07T21:49:19+09:00"
+  "result_changed_at_jst": "2026-12-07T22:49:15+09:00"
 }
