@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from gemi_v8_contract import V8, check_v8, version_main_count, require, valid_sha
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,12 +29,35 @@ def main():
         assert item.get('gemi_tabs') is True, f'{date}: saved Gemi forecast has no tabs'
         assert item.get('gemi_json'), f'{date}: saved Gemi forecast disconnected from results'
     count = 0
+    v8_count = 0
+    v8_holds = []
     for date, item in issues.items():
+        if not item.get('gemi_json'):
+            continue
+        raw = read_bytes(item['gemi_json'])
+        doc = json.loads(raw)
+        if doc.get('schema_version') == V8:
+            require(doc.get('date') == date, date+": v8 issue date")
+            html = read_bytes(item['path']).decode()
+            ids = re.findall(r'<article\b[^>]*\bid="([^"]+)"', html)
+            require(len(ids) == item['races'], date+": HTML race count")
+            v8_count += check_v8(doc, ids)
+            if item.get('gemi_data'):
+                require(read_bytes(item['gemi_data']) == raw, date+": plain/gzip public bytes mismatch")
+            pin = item.get('gemi_public_sha256')
+            if pin is not None:
+                require(valid_sha(pin) and hashlib.sha256(raw).hexdigest() == pin, date+": public SHA mismatch")
+                meta = item.get('reporters',{}).get('gemi',{})
+                sha = doc['shared_input']['sha256']
+                require(meta.get('input_sha256') == sha, date+": indexed input SHA")
+                if sha != item['reporters']['ocha']['input_sha256']:
+                    require(item.get('reporter_input_versions_differ') is True and item.get('pair_comparison_eligible') is False, date+": input difference not recorded")
+            # Public-index linkage is not independent freeze/official-manifest proof.
+            v8_holds.append(date + (": no public SHA pin" if pin is None else ": independent receipt/manifest pending"))
+            continue
         if not item.get('gemi_public_sha256'):
             continue  # Legacy editions retain their original publication contract.
-        raw = read_bytes(item['gemi_json'])
         assert hashlib.sha256(raw).hexdigest() == item['gemi_public_sha256'], date
-        doc = json.loads(raw)
         assert doc['date'] == date and doc['reporter'] == 'gemi', date
         html = read_bytes(item['path']).decode()
         ids = re.findall(r'<article\b[^>]*\bid="([^"]+)"', html)
@@ -51,12 +75,15 @@ def main():
         for rid, rec in doc['races'].items():
             assert rec['status'] == 'published' and rec['input_sha256'] == sha, rid
             assert rec['freeze_at'] == item['reporters']['gemi']['recorded_freeze_at_jst'], rid
-            expected_main = 4 if doc.get('instructions', {}).get('version') == 'ochap.prediction.approved.v7' else 3
+            expected_main = version_main_count(doc)
             assert len(rec['bets']['main']) == expected_main, rid
             for tickets in rec['bets'].values():
                 assert all(re.fullmatch('[1-6]-[1-6]-[1-6]', t) and len(set(t.split('-'))) == 3 for t in tickets), rid
         count += len(ids)
-    print(f'Gemi publication linkage passed: {count} source-verified race panels')
+    print(f'Gemi legacy publication linkage passed: {count} indexed race panels')
+    print(f'Gemi v8 public shape checked: {v8_count} race panels; independent acceptance UNVERIFIED_HOLD for {len(v8_holds)} issues')
+    for hold in v8_holds:
+        print(hold)
 
 if __name__ == '__main__':
     main()
