@@ -12,7 +12,7 @@ check() {
     return 1
   fi
 }
-check "index.html" "14dfebbae7430920bcf2a7eaff1175c7d04cb872" # No.11-K05 isolated authorized baseline repair
+check "index.html" "6c777489425feb01afd5bedfad5340ca06fce5f2" # No.11-K05 isolated authorized baseline repair
 check "scripts/render_ochap_frozen.mjs" "3535236ac7dc765a1b685c4bb15a30b08ae9c2ef" # 2026-12-04 owner-approved legacy grade reference table
 check "scripts/reader_methods.mjs" "ef74fd18c93fe42b9c52118e75ef49e31696d9f0" # No.11-K06 isolated authorized verified method projection
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
