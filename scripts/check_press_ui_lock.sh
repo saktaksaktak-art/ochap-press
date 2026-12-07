@@ -20,6 +20,8 @@ check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
 check "assets/reader-course-baseline.mjs" "cf0d543c899c4f590d32157d00f668ce251df5e6" # No.11-K05 isolated authorized baseline repair
 check "assets/reader-course-copy.js" "a65e3be0fdf82cde47af861b9f1bc7c34031e77d"
 check "assets/reader-st-supplement.js" "9fd29622bf86c6d641db15b11806bd55e21fa7fc"
+check "assets/gemi-reporter.js" "6c0299263c3633b3e3c84381c836d0296a27f692" # No.11-K07 authorized protection only
+check "assets/gemi-reporter.css" "8bcd5451aee76486d2f3e108614f10d3eb6197af" # No.11-K07 authorized protection only
 if grep -Eq 'OchaPReaderPresentation\.(cleanMarkup|install)|readerPresentation\.cleanMarkup' index.html scripts/render_ochap_frozen.mjs; then
   echo "::error::Unapproved HTML filtering is active"
   exit 1

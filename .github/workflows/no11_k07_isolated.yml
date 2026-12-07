@@ -1,0 +1,29 @@
+name: K07 isolated data-only regression
+on:
+  push:
+    branches: [fix/no11-k07-data-only-isolated]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: github.ref == 'refs/heads/fix/no11-k07-data-only-isolated'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify approved reader lock and isolated source
+        run: |
+          bash scripts/check_press_ui_lock.sh
+          node --check < gas/PressPublisher.gs
+          test "$(git rev-parse HEAD^)" = bf00c04201fc491ff667c31607f4424acbc959c9
+          git diff --name-only HEAD^ HEAD
+          git hash-object gas/PressPublisher.gs
+          sha256sum gas/PressPublisher.gs
+      - name: K07 numbered offline regression only
+        run: node --test tests/test_no11_k07_data_only.cjs

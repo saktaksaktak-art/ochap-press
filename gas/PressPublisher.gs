@@ -106,7 +106,15 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
       };
     }
 
-    var publishResult = OCHAP_PRESS_COMMIT_BUNDLES_TO_GITHUB_(toPublish, token, cfg);
+    var publishResult;
+    try {
+      publishResult = OCHAP_PRESS_COMMIT_BUNDLES_TO_GITHUB_(toPublish, token, cfg);
+    } catch (e) {
+      OCHAP_PRESS_K07_REPORT_(e);
+      // Never write a receipt or attempt an automatic rollback on refusal/ambiguity.
+      if (e && e.k07) throw e;
+      throw new Error('K07 TRANSPORT_OR_VALIDATION_FAILURE policy=' + OCHAP_PRESS_K07_POLICY_VERSION);
+    }
 
     for (var j = 0; j < toPublish.length; j++) {
       var b = toPublish[j];
@@ -411,37 +419,162 @@ function OCHAP_PRESS_COMMIT_BUNDLES_TO_GITHUB_(bundles, token, cfg) {
   var updatedIdxSha = OCHAP_PRESS_CREATE_BLOB_(apiBase, updatedIdxStr, token);
   treeEntries.push({ path: 'data/issue-index.json', mode: '100644', type: 'blob', sha: updatedIdxSha });
 
-  // Create new Git tree
-  var newTree = OCHAP_PRESS_GH_REQ_(apiBase + '/git/trees', 'post', {
-    base_tree: baseTreeSha,
-    tree: treeEntries
-  }, token);
-
-  // Create atomic commit
-  var commitMsg = 'publish(press): auto-sync ' + publishedDates.join(', ') + ' from Google Drive via GAS';
-  var newCommit = OCHAP_PRESS_GH_REQ_(apiBase + '/git/commits', 'post', {
-    message: commitMsg,
-    tree: newTree.sha,
-    parents: [headSha]
-  }, token);
-
-  // Update branch reference
-  OCHAP_PRESS_GH_REQ_(apiBase + '/git/refs/heads/' + cfg.branch, 'patch', {
-    sha: newCommit.sha,
-    force: false
-  }, token);
-
-  var verifiedRef = OCHAP_PRESS_GH_REQ_(apiBase + '/git/ref/heads/' + cfg.branch, 'get', null, token);
-  if (verifiedRef.object.sha !== newCommit.sha) throw new Error('Branch advanced during verification; check commit before retry');
+  // K07: only reviewed daily data can cross the tree/ref boundary.
+  var verified = OCHAP_PRESS_K07_PUBLISH_PLAN_(apiBase,cfg.branch,headSha,baseTreeSha,treeEntries,publishedDates,token);
   return {
-    status: 'PUBLISHED_SUCCESS',
+    status: verified.noChanges ? 'IDEMPOTENT_NO_GIT_CHANGES' : 'PUBLISHED_SUCCESS',
     publishedDates: publishedDates,
     previousHeadSha: headSha,
-    commitSha: newCommit.sha,
-    treeSha: newTree.sha,
+    commitSha: verified.commitSha,
+    treeSha: verified.treeSha,
     defaultDate: newestDate,
     publishedAtJst: OCHAP_PRESS_NOW_JST_()
   };
+}
+
+/** K07 data-only writer boundary. Standalone functions for an explicitly reviewed
+ * v1.6.3 port; never deploy the older repository snapshot over the live script. */
+var OCHAP_PRESS_K07_POLICY_VERSION = 'K07-data-only-v1';
+function OCHAP_PRESS_K07_REJECT_(reason, path) {
+  var safePath = typeof path === 'string' &&
+    /^(?:assets|scripts|tests|gas|data|archives|\.github)\/[A-Za-z0-9_.\/-]{1,150}$|^index\.html$|^ochap_press_\d{4}-\d{2}-\d{2}\.html$/.test(path) &&
+    !/token|secret|credential|password/i.test(path) ? path : '(unapproved or unavailable path)';
+  var e = new Error('K07 ' + reason + ' ' + safePath + ' policy=' + OCHAP_PRESS_K07_POLICY_VERSION);
+  e.k07 = {reason:reason,path:safePath,policy_version:OCHAP_PRESS_K07_POLICY_VERSION, source_version:'repository-v1.1+k07-candidate',observed_legacy_version:'1.6.3'};
+  throw e;
+}
+function OCHAP_PRESS_K07_REPORT_(e) {
+  var d = e && e.k07 ? e.k07 : {reason:'TRANSPORT_OR_VALIDATION_FAILURE',path:'(unavailable)',policy_version:OCHAP_PRESS_K07_POLICY_VERSION,source_version:'repository-v1.1+k07-candidate',observed_legacy_version:'1.6.3'};
+  var key = 'K07:' + JSON.stringify(d);
+  try {
+    var cache = CacheService.getScriptCache();
+    key = 'K07:' + OCHAP_PRESS_SHA256_HEX_(Utilities.newBlob(key).getBytes());
+    if (cache.get(key)) return;
+    cache.put(key,'1',3600);
+  } catch (_) { /* Logging must not depend on cache availability. */ }
+  console.log(JSON.stringify({event:'PRESS_PUBLICATION_REJECTED',reason:d.reason,path:d.path,policy_version:d.policy_version,source_version:d.source_version,observed_legacy_version:d.observed_legacy_version}));
+}
+function OCHAP_PRESS_K07_DATE_(d) {
+  if (typeof d !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(d)) return false;
+  var t = new Date(d+'T00:00:00Z');
+  return !isNaN(t.getTime()) && t.toISOString().slice(0,10) === d;
+}
+function OCHAP_PRESS_K07_ALLOWED_(path, dates) {
+  if (path === 'data/issue-index.json') return true;
+  return dates.some(function(d) {
+    return path === 'archives/'+d+'.html.gz.b64.txt' ||
+      path === 'ochap_press_'+d+'.html' ||
+      path === 'data/gemi/'+d+'.json.gz.b64.txt' ||
+      path === 'data/gemi/'+d+'.json' ||
+      path === 'data/consensus/'+d+'.json';
+  });
+}
+function OCHAP_PRESS_K07_VALIDATE_PLAN_(entries, dates) {
+  if (!Array.isArray(dates) || !dates.length || dates.some(function(d){return !OCHAP_PRESS_K07_DATE_(d);}) ||
+      new Set(dates).size !== dates.length || !Array.isArray(entries) || !entries.length) OCHAP_PRESS_K07_REJECT_('INVALID_PLAN');
+  var seen = new Set();
+  entries.forEach(function(e) {
+    if (!e || !OCHAP_PRESS_K07_ALLOWED_(e.path,dates)) OCHAP_PRESS_K07_REJECT_('PATH_NOT_ALLOWED',e && e.path);
+    if (e.mode !== '100644' || e.type !== 'blob' || !/^[0-9a-f]{40}$/.test(e.sha || '') || seen.has(e.path) ||
+        Object.keys(e).some(function(k){return ['path','mode','type','sha'].indexOf(k) < 0;})) OCHAP_PRESS_K07_REJECT_('INVALID_TREE_ENTRY',e.path);
+    seen.add(e.path);
+  });
+  if (!seen.has('data/issue-index.json')) OCHAP_PRESS_K07_REJECT_('MISSING_INDEX');
+}
+function OCHAP_PRESS_K07_HEAD_(apiBase, branch, expected, token) {
+  var actual = OCHAP_PRESS_GH_REQ_(apiBase+'/git/ref/heads/'+branch,'get',null,token);
+  if (!actual.object || actual.object.sha !== expected) OCHAP_PRESS_K07_REJECT_('HEAD_CONFLICT');
+}
+function OCHAP_PRESS_K07_TREE_(apiBase, sha, token) {
+  var t=OCHAP_PRESS_GH_REQ_(apiBase+'/git/trees/'+sha+'?recursive=1','get',null,token);
+  if (t.sha !== sha || t.truncated !== false || !Array.isArray(t.tree)) OCHAP_PRESS_K07_REJECT_('TREE_UNVERIFIED');
+  var map=Object.create(null);
+  t.tree.forEach(function(e){
+    if (e.type === 'tree' && e.mode === '040000') return;
+    if (typeof e.path !== 'string' || map[e.path]) OCHAP_PRESS_K07_REJECT_('TREE_UNVERIFIED');
+    map[e.path]={sha:e.sha,mode:e.mode,type:e.type};
+  });
+  return map;
+}
+function OCHAP_PRESS_K07_EQUAL_ENTRY_(a,b) {
+  return !!a && !!b && a.sha===b.sha && a.mode===b.mode && a.type===b.type;
+}
+function OCHAP_PRESS_K07_STABLE_(x) {
+  if (Array.isArray(x)) return '['+x.map(OCHAP_PRESS_K07_STABLE_).join(',')+']';
+  if (x && typeof x==='object') return '{'+Object.keys(x).sort().map(function(k){return JSON.stringify(k)+':'+OCHAP_PRESS_K07_STABLE_(x[k]);}).join(',')+'}';
+  return JSON.stringify(x);
+}
+function OCHAP_PRESS_K07_INDEX_(oldIndex, newIndex, dates) {
+  if (!oldIndex || !newIndex || !Array.isArray(oldIndex.issues) || !Array.isArray(newIndex.issues)) OCHAP_PRESS_K07_REJECT_('INVALID_INDEX','data/issue-index.json');
+  function byDate(issues) {
+    var m=Object.create(null);
+    issues.forEach(function(i){if(!i || !OCHAP_PRESS_K07_DATE_(i.date)||m[i.date]) OCHAP_PRESS_K07_REJECT_('INVALID_INDEX','data/issue-index.json'); m[i.date]=i;});
+    return m;
+  }
+  var old=byDate(oldIndex.issues), next=byDate(newIndex.issues);
+  var mutable=['label','gemi_tabs','gemi_json','gemi_data','consensus_json','gemi_status','gemi_last_synced_at_jst','gemi_publication_timing_checked_at','gemi_first_publication_confirmed_at_jst','gemi_first_publication_evidence'];
+  Object.keys(old).forEach(function(d){
+    if(!next[d]) OCHAP_PRESS_K07_REJECT_('INDEX_REMOVAL','data/issue-index.json');
+    if(dates.indexOf(d)<0 && OCHAP_PRESS_K07_STABLE_(old[d])!==OCHAP_PRESS_K07_STABLE_(next[d])) OCHAP_PRESS_K07_REJECT_('UNRELATED_INDEX_CHANGE','data/issue-index.json');
+    Object.keys(old[d]).forEach(function(k){
+      // Existing provenance, frozen SHA, archive path and all unknown fields are immutable.
+      if(mutable.indexOf(k)<0 && OCHAP_PRESS_K07_STABLE_(old[d][k])!==OCHAP_PRESS_K07_STABLE_(next[d][k])) OCHAP_PRESS_K07_REJECT_('INDEX_ORIGINAL_CHANGE','data/issue-index.json');
+      // A pointer already present cannot be moved to a different file.
+      if(['gemi_json','gemi_data','consensus_json'].indexOf(k)>=0 && old[d][k] && old[d][k]!==next[d][k]) OCHAP_PRESS_K07_REJECT_('INDEX_POINTER_CHANGE','data/issue-index.json');
+    });
+  });
+  Object.keys(next).forEach(function(d){if(!old[d] && dates.indexOf(d)<0) OCHAP_PRESS_K07_REJECT_('UNRELATED_INDEX_CHANGE','data/issue-index.json');});
+  Object.keys(oldIndex).forEach(function(k){
+    if(['issues','default_date','latest'].indexOf(k)<0 && OCHAP_PRESS_K07_STABLE_(oldIndex[k])!==OCHAP_PRESS_K07_STABLE_(newIndex[k])) OCHAP_PRESS_K07_REJECT_('INDEX_METADATA_CHANGE','data/issue-index.json');
+  });
+  var newest=Object.keys(next).sort().pop();
+  if(newIndex.default_date!==newest || newIndex.latest!==newest) OCHAP_PRESS_K07_REJECT_('INVALID_INDEX_DEFAULT','data/issue-index.json');
+}
+function OCHAP_PRESS_K07_READ_JSON_BLOB_(apiBase,sha,token) {
+  var b=OCHAP_PRESS_GH_REQ_(apiBase+'/git/blobs/'+sha,'get',null,token);
+  if(b.sha!==sha || b.encoding!=='base64') OCHAP_PRESS_K07_REJECT_('BLOB_UNVERIFIED','data/issue-index.json');
+  var bytes=Utilities.base64Decode(b.content.replace(/\s+/g,''));
+  var h=Utilities.newBlob('blob '+bytes.length+'\u0000').getBytes();
+  if(OCHAP_PRESS_HEX_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,h.concat(bytes)))!==sha) OCHAP_PRESS_K07_REJECT_('BLOB_UNVERIFIED','data/issue-index.json');
+  return JSON.parse(Utilities.newBlob(bytes).getDataAsString('UTF-8'));
+}
+function OCHAP_PRESS_K07_EXPECTED_TREE_(parent,entries) {
+  var expected=Object.assign(Object.create(null),parent);
+  entries.forEach(function(e){
+    if(e.path!=='data/issue-index.json' && parent[e.path] && !OCHAP_PRESS_K07_EQUAL_ENTRY_(parent[e.path],e)) OCHAP_PRESS_K07_REJECT_('EXISTING_ARTIFACT_CHANGE_REQUIRES_REVIEW',e.path);
+    expected[e.path]={sha:e.sha,mode:e.mode,type:e.type};
+  });
+  return expected;
+}
+function OCHAP_PRESS_K07_CHECK_TREE_(expected,actual) {
+  Object.keys(expected).concat(Object.keys(actual)).forEach(function(path){
+    if(!OCHAP_PRESS_K07_EQUAL_ENTRY_(expected[path],actual[path])) OCHAP_PRESS_K07_REJECT_('UNEXPECTED_TREE_DIFF',path);
+  });
+}
+function OCHAP_PRESS_K07_PUBLISH_PLAN_(apiBase, branch, headSha, baseTreeSha, entries, dates, token) {
+  // Never reach Git tree creation if the legacy caller supplies an asset.
+  OCHAP_PRESS_K07_VALIDATE_PLAN_(entries,dates);
+  OCHAP_PRESS_K07_HEAD_(apiBase,branch,headSha,token);
+  var parent=OCHAP_PRESS_K07_TREE_(apiBase,baseTreeSha,token);
+  var expected=OCHAP_PRESS_K07_EXPECTED_TREE_(parent,entries);
+  var idx='data/issue-index.json';
+  if(!parent[idx]) OCHAP_PRESS_K07_REJECT_('MISSING_PARENT_INDEX',idx);
+  OCHAP_PRESS_K07_INDEX_(OCHAP_PRESS_K07_READ_JSON_BLOB_(apiBase,parent[idx].sha,token),
+    OCHAP_PRESS_K07_READ_JSON_BLOB_(apiBase,expected[idx].sha,token),dates);
+  OCHAP_PRESS_K07_HEAD_(apiBase,branch,headSha,token);
+  var newTree=OCHAP_PRESS_GH_REQ_(apiBase+'/git/trees','post',{base_tree:baseTreeSha,tree:entries},token);
+  OCHAP_PRESS_K07_CHECK_TREE_(expected,OCHAP_PRESS_K07_TREE_(apiBase,newTree.sha,token));
+  if(newTree.sha===baseTreeSha) return {commitSha:headSha,treeSha:baseTreeSha,noChanges:true};
+  var commit=OCHAP_PRESS_GH_REQ_(apiBase+'/git/commits','post',{message:'publish(press): data-only '+dates.join(', ')+' via GAS '+OCHAP_PRESS_K07_POLICY_VERSION,tree:newTree.sha,parents:[headSha]},token);
+  OCHAP_PRESS_K07_HEAD_(apiBase,branch,headSha,token);
+  // GitHub non-force update rejects sibling commits. It is NOT a full remote CAS
+  // if an external actor can force-rewind the branch: R08 requires server gate.
+  OCHAP_PRESS_GH_REQ_(apiBase+'/git/refs/heads/'+branch,'patch',{sha:commit.sha,force:false},token);
+  OCHAP_PRESS_K07_HEAD_(apiBase,branch,commit.sha,token);
+  var readback=OCHAP_PRESS_GH_REQ_(apiBase+'/git/commits/'+commit.sha,'get',null,token);
+  if(!readback.tree || readback.tree.sha!==newTree.sha || !Array.isArray(readback.parents) || readback.parents.length!==1 || readback.parents[0].sha!==headSha) OCHAP_PRESS_K07_REJECT_('COMMIT_READBACK_MISMATCH');
+  OCHAP_PRESS_K07_CHECK_TREE_(expected,OCHAP_PRESS_K07_TREE_(apiBase,readback.tree.sha,token));
+  return {commitSha:commit.sha,treeSha:newTree.sha,noChanges:false};
 }
 
 // Compare the compressed forecast at the pinned parent, not the Drive receipt's timestamp.
@@ -506,7 +639,7 @@ function OCHAP_PRESS_GH_REQ_(url, method, payloadObj, token) {
   var code = resp.getResponseCode();
   var text = resp.getContentText();
   if (code < 200 || code >= 300) {
-    throw new Error('GitHub API HTTP ' + code + ' on ' + method.toUpperCase() + ' ' + url + ': ' + text.slice(0, 300));
+    throw new Error('GitHub API HTTP ' + code + ' on ' + method.toUpperCase() + ' ' + url);
   }
   return JSON.parse(text);
 }
