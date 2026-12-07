@@ -374,9 +374,9 @@
     filter.input.addEventListener('change',()=>{settings.filter=filter.input.value;store();render();});
     density.input.addEventListener('change',()=>{settings.density=density.input.value;store();render();});
     finance.input.addEventListener('change',()=>{settings.finance=finance.input.checked;store();render();});
-    refresh.addEventListener('click',()=>loadResults());
+    refresh.addEventListener('click',()=>loadResults(true));
   }
-  async function loadResults(){
+  async function loadResults(force=false){
     const date=board?dateSelector?.value:window.__OCHAP_SELECTED_DATE__;
     if(!strictDate(date))return;
     const request=++serial;
@@ -384,7 +384,7 @@
     activeDate=date;
     if(elements)elements.status.textContent='結果データを確認しています。';
     const [data,loaded]=await Promise.all([
-      (window.OchaPReaderTransport?window.OchaPReaderTransport.readResult(date):fetch('./data/public-results/'+date+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():null)).catch(()=>null),
+      (window.OchaPReaderTransport?window.OchaPReaderTransport.readResult(date,{force}):fetch('./data/public-results/'+date+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():null)).catch(()=>null),
       !board&&window.OchaPHitReporters?.load?window.OchaPHitReporters.load(date).catch(()=>null):Promise.resolve(null)
     ]);
     if(request!==serial)return;
