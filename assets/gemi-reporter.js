@@ -90,13 +90,24 @@
     };
   }
 
+  // Presentation only: remove the identical leading rank label, never edit source reasons.
+  function displayRankReason(rank, reason) {
+    if (!Number.isInteger(rank) || rank <= 0 || typeof reason !== 'string') return reason;
+    const prefix = rank + '位';
+    if (!reason.startsWith(prefix)) return reason;
+    const rest = reason.slice(prefix.length);
+    // Only explicit label separators; prose such as "1位と僅差" is not a label.
+    return /^[ \t]*[（(：:]/.test(rest) && /[^\s（(：:）)]/.test(rest) ? rest : reason;
+  }
+
   function renderRankedMain(rec) {
     const items = rec.bets?.main;
     if (!Array.isArray(items) || !items.length) return renderComboList(items);
     return items.map((combo, index) => {
       const {rank, reason} = mainTicketReason(rec, combo, index);
       const rankHtml = rank != null ? '<small class="ticket-rank">'+rank+'位</small>' : '';
-      const reasonHtml = reason ? '<small class="ticket-reason" style="display:block;white-space:normal;overflow-wrap:anywhere;font-weight:400">'+esc(reason)+'</small>' : '';
+      const shownReason = displayRankReason(rank, reason);
+      const reasonHtml = shownReason ? '<small class="ticket-reason" style="display:block;white-space:normal;overflow-wrap:anywhere;font-weight:400">'+esc(shownReason)+'</small>' : '';
       return renderCombo(combo).replace('<div class="combo">', () => '<div class="combo" data-ticket="'+esc(combo)+'">'+rankHtml).replace('</div>', () => reasonHtml+'</div>');
     }).join('');
   }
@@ -651,7 +662,8 @@
       ? `${bnumSpan(parts[0])}-${bnumSpan(parts[1])}-${bnumSpan(parts[2])}`
       : esc(comboStr);
     const rankHtml = showRank ? `<small>${rankNum}位</small>` : '';
-    const rsnHtml = reasonStr ? `<small class="ticket-reason">${esc(reasonStr)}</small>` : '';
+    const shownReason = showRank ? displayRankReason(rankNum, reasonStr) : reasonStr;
+    const rsnHtml = shownReason ? `<small class="ticket-reason">${esc(shownReason)}</small>` : '';
     return `<b class="ticket">${rankHtml}${comboHtml}${rsnHtml}</b>`;
   }
 
