@@ -1,0 +1,27 @@
+name: No14 R04C durable connection offline
+on:
+  push:
+    branches: [no14-r04c-durable-connection-20261208]
+    paths:
+      - 'scripts/official_k_durable_connection.py'
+      - 'tests/test_official_k_durable_connection.py'
+      - '.github/workflows/no14_r04c_durable_connection.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Offline fixture tests only
+        run: |
+          python -m py_compile scripts/official_k_durable_connection.py
+          python -m unittest discover -s tests -p 'test_official_k_*queue.py' -v
+          python -m unittest discover -s tests -p 'test_official_k_live_adapters.py' -v
+          python -m unittest discover -s tests -p 'test_official_k_durable_connection.py' -v
