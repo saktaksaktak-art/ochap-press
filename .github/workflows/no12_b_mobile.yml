@@ -1,0 +1,29 @@
+name: No12 B mobile delta
+on:
+  pull_request:
+    paths:
+      - 'assets/reader-mobile-*'
+      - 'index.html'
+      - 'bc-heatmap.html'
+      - 'tests/test_no12_b_mobile.cjs'
+      - '.github/workflows/no12_b_mobile.yml'
+permissions:
+  contents: read
+jobs:
+  mobile:
+    if: github.head_ref == 'no12-b-mobile-reader-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Local reader delta only
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/no12-server.log 2>&1 &
+          node tests/test_no12_b_mobile.cjs
