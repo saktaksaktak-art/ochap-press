@@ -87,6 +87,8 @@
   let performance = null;
 
   async function fetchJson(url) {
+    const dated=/^\.\/data\/public-results\/(\d{4}-\d{2}-\d{2})\.json$/.exec(url);
+    if(dated&&window.OchaPReaderTransport)return window.OchaPReaderTransport.readResult(dated[1]);
     const r = await fetch(url, {cache: 'no-store'});
     if (!r.ok) return null;
     return r.json();
@@ -200,6 +202,13 @@
       loadForecasts(date)
     ]);
     if (serial !== resultsFetchSerial || results.hidden) return;
+    if((!data||data.schema_version!=='1.0'||data.date!==date||!Array.isArray(data.races))&&results.dataset.liveResultsDate===date){
+      results.setAttribute('aria-busy','false');
+      let note=results.querySelector(':scope > .ochap-result-stale');
+      if(!note){note=p('速報の更新に失敗しました。前回取得分を表示しています。','public-note ochap-result-stale');results.prepend(note);}
+      return;
+    }
+    results.querySelector(':scope > .ochap-result-stale')?.remove();
     const entries = data && data.schema_version === '1.0' && data.date === date && Array.isArray(data.races)
       ? data.races.filter(x=>validBulletinRow(x,date)) : [];
     results.setAttribute('aria-busy','false');
