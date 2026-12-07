@@ -1002,7 +1002,9 @@
       menu.addEventListener('toggle',async()=>{
         const request=++serial;
         if(!menu.open){menu.querySelector('textarea')?.remove();return;}
-        preparedOcha=null;availability();status.textContent='掲載原稿を準備中…';
+        preparedOcha=null;
+        window.OchaPGemiReader?.ensure(article);
+        availability();status.textContent='掲載原稿を準備中…';
         try{const text=await ochaCopy(article);if(request!==serial)return;preparedOcha=text;}
         catch(_){if(request!==serial)return;status.textContent='お茶P詳報を取得できません。再度開いてください。';availability();return;}
         availability();
