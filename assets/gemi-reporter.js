@@ -792,6 +792,18 @@
     rowInfo.tr.dataset.ochapReporterActive = showGemi ? 'gemi' : 'ocha';
   }
 
+  // Render the exact existing editorial template only when requested.
+  // Per-issue identity invalidates a previously rendered missing/old payload.
+  function ensureGemiPane(article) {
+    const info = panes.get(article);
+    if (!info) return null;
+    if (info.renderedIssue !== issueMeta) {
+      info.gemiPane.innerHTML = gemiContent(article.id, article);
+      info.renderedIssue = issueMeta;
+    }
+    return info.gemiPane;
+  }
+
   function reporterView(article, showGemi, preserveScroll = false) {
     const info = panes.get(article);
     if (!info) return;
@@ -805,6 +817,7 @@
     for (const item of headingRewrites) {
       item.node.textContent = showGemi ? item.neutral : item.original;
     }
+    if (showGemi) ensureGemiPane(article);
     gemiBanner.hidden = !showGemi;
     gemiPane.hidden = !showGemi;
     ochaButton.setAttribute('aria-pressed', String(!showGemi));
@@ -864,7 +877,6 @@
     const pane = document.createElement('div');
     pane.className = 'ochap-gemi-pane';
     pane.hidden = true;
-    pane.innerHTML = gemiContent(article.id, article);
 
     const lastShared = sharedList.length ? sharedList[sharedList.length - 1] : banner;
     lastShared.insertAdjacentElement('afterend', pane);
@@ -912,6 +924,7 @@
   }
 
   articleNodes.forEach(setup);
+  window.OchaPGemiReader = Object.freeze({ensure: ensureGemiPane});
   initDigestRows();
   for (const [article] of panes) {
     syncDigestRow(article.id, article.dataset.ochapReporterActive === 'gemi');
@@ -1062,7 +1075,14 @@
       try {
         for (const [article, info] of panes) {
           info.gemiBanner.innerHTML = gemiQuickBanner(article.id);
-          info.gemiPane.innerHTML = gemiContent(article.id, article);
+          // Only selected Gemi views or an opened copy menu need full detail.
+          // Existing lightweight tabs, digest, result attribution and roster stay available.
+          if (article.dataset.ochapReporterActive === 'gemi' ||
+              article.querySelector('.ochap-copy-menu[open]')) ensureGemiPane(article);
+          else if (info.renderedIssue !== undefined) {
+            info.gemiPane.replaceChildren();
+            delete info.renderedIssue;
+          }
           // Do not auto-switch to Gemini when OchaP's M0 is missing.
           // Both journalists' forecasts remain separately attributed.
           syncSharedRosterMarks(article, article.dataset.ochapReporterActive === 'gemi');
