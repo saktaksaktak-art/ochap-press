@@ -181,6 +181,7 @@
     } catch (_) { return false; }
   }
   // Keep filters stable across the 90-second live refresh; reset on a date change.
+  let lastGoodResultsDate=null,lastGoodResultsChecked=-Infinity;
   let resultsSelections = { date:null, session:'all', venue:'all', band:'all', type:'all' };
   function verifiedSession(x) {
     // Do not guess morning/day/night from venue alone; racing sessions can change.
@@ -195,20 +196,24 @@
     if (resultsSelections.date !== date) {
       resultsSelections = {date,session:'all',venue:'all',band:'all',type:'all'};
     }
-    if(results.dataset.liveResultsDate!==date)results.replaceChildren(h2('結果速報'),p('結果を読み込み中…','public-status'));
+    if(lastGoodResultsDate!==date){lastGoodResultsDate=null;lastGoodResultsChecked=-Infinity;}
+    if(results.dataset.liveResultsDate!==date&&lastGoodResultsDate!==date)results.replaceChildren(h2('結果速報'),p('結果を読み込み中…','public-status'));
     results.setAttribute('aria-busy','true');
     const [data, forecasts] = await Promise.all([
       fetchJson('./data/public-results/' + date + '.json').catch(() => null),
       loadForecasts(date)
     ]);
     if (serial !== resultsFetchSerial || results.hidden) return;
-    if((!data||data.schema_version!=='1.0'||data.date!==date||!Array.isArray(data.races))&&results.dataset.liveResultsDate===date){
+    const incomingChecked=Date.parse(data?.checked_at_jst);
+    const validFeed=data?.schema_version==='1.0'&&data.date===date&&Array.isArray(data.races);
+    if((!validFeed||(Number.isFinite(incomingChecked)&&incomingChecked<lastGoodResultsChecked))&&lastGoodResultsDate===date){
       results.setAttribute('aria-busy','false');
       let note=results.querySelector(':scope > .ochap-result-stale');
       if(!note){note=p('速報の更新に失敗しました。前回取得分を表示しています。','public-note ochap-result-stale');results.prepend(note);}
       return;
     }
     results.querySelector(':scope > .ochap-result-stale')?.remove();
+    if(validFeed){lastGoodResultsDate=date;if(Number.isFinite(incomingChecked))lastGoodResultsChecked=incomingChecked;}
     const entries = data && data.schema_version === '1.0' && data.date === date && Array.isArray(data.races)
       ? data.races.filter(x=>validBulletinRow(x,date)) : [];
     results.setAttribute('aria-busy','false');
