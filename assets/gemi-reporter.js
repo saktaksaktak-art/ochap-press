@@ -918,6 +918,13 @@
   }
   if (!issueDate) return;
   async function loadGemiIssueData(date) {
+    const transport=window.OchaPReaderTransport;
+    const indexed=window.__OCHAP_ISSUE_INDEX__?.issues?.find(x=>x.date===date)?.gemi_json;
+    if(transport?.validPath(date,indexed)){
+      const shared=await transport.readGemi(date,indexed);
+      if(shared)return shared.doc;
+      // Indexed transport failure: plain display fallback only; never used to score indexed bytes.
+    }
     for (const path of [`./data/gemi/${date}.json`, `./data/gemi/${date}.json.gz.b64.txt`]) {
       try {
         const resp = await fetch(path, { cache: 'no-store' });
@@ -1044,9 +1051,9 @@
     }
   }
 
-  loadGemiIssueData(issueDate)
-    .then(data => {
+  function applyGemiIssue(data) {
       if (!data || data.date !== issueDate || data.reporter !== 'gemi' || typeof data.races !== 'object' || Array.isArray(data.races)) return;
+      if(issueMeta===data)return;
       issueMeta = data;
       sharedInputMeta = (data.shared_input && typeof data.shared_input === 'object') ? data.shared_input : null;
       records = data.races;
@@ -1065,6 +1072,11 @@
       }
       addGlobalReporterControl();
       syncFloatingSwitch();
-    })
+    }
+  window.addEventListener('ochap:gemi-transport-ready',event=>{
+    const indexed=window.__OCHAP_ISSUE_INDEX__?.issues?.find(x=>x.date===issueDate)?.gemi_json;
+    if(event.detail?.date===issueDate&&event.detail.path===indexed)applyGemiIssue(event.detail.doc);
+  });
+  loadGemiIssueData(issueDate).then(applyGemiIssue)
     .catch(() => { /* Missing Gemini issue is displayed as 未登録. */ });
 })();
