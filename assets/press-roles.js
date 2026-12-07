@@ -748,7 +748,7 @@
     for(const [key,button] of Object.entries(controls))button.setAttribute('aria-pressed',String(key===which));
     for(const node of originals)node.classList.toggle('ochap-public-original-hidden',which!=='forecast');
     panels.hidden=which==='forecast';results.hidden=which!=='results';versus.hidden=which!=='versus';consensus.hidden=which!=='consensus';special.hidden=which!=='special';
-    if(which==='consensus')window.OchaPConsensus?.mount(consensus,issueDate);
+    if(which==='consensus')window.OchaPConsensus?.mount(consensus,issueDate,jumpToForecast);
     if(which==='special')showSpecial();
     favorites.hidden=which!=='favorites';
     if(which==='favorites')window.OchaPFavoriteVenues?.mount(favorites,{date:issueDate,jumpToForecast});
