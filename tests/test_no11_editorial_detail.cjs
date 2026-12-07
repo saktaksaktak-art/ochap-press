@@ -69,9 +69,50 @@ test('six prior representative published records: every existing main ticket/ran
      assert.ok(original,id+' '+m[1]);
      const escape=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
      assert.ok(m[2].includes('<small class="ticket-rank">'+original.rank+'位</small>'),id);
-     assert.ok(m[2].includes(escape(original.reason)),id);
+     // Independently verify exact source binding, the preserved original, and visible text.
+     assert.equal(api.mainTicketReason(rec,m[1],i).reason,original.reason,id);
+     const rankLabel=String(original.rank)+'位';
+     const visible=m[2].match(/<small class="ticket-reason"([^>]*)>([\s\S]*?)<\/small>/);
+     assert.ok(visible,id+' reason node');
+     const attr=visible[1].match(/ data-original-reason="([^"]*)"/);
+     if(attr){
+       assert.equal(attr[1],escape(original.reason),id+' original attribute');
+       assert.ok(original.reason.startsWith(rankLabel),id+' rank matches');
+       assert.match(original.reason.slice(rankLabel.length),/^[ \t]*[（(：:]/,id+' explicit separator');
+       assert.equal(escape(rankLabel)+visible[2],escape(original.reason),id+' exact reconstruction');
+       assert.notEqual(visible[2],escape(original.reason),id+' visible deduplication');
+     }else{
+       assert.equal(visible[2],escape(original.reason),id+' unchanged visible reason');
+     }
+     const tail=original.reason.startsWith(rankLabel)?original.reason.slice(rankLabel.length):'';
+     const shouldDedup=/^[ \t]*[（(：:]/.test(tail)&&/[^\s（(：:）)]/.test(tail);
+     assert.equal(Boolean(attr),shouldDedup,id+' required deduplication');
      count++;
    }
  }
  assert.equal(count,24);
+});
+
+test('rank prefix removal preserves exact original and visible body, including HTML escaping',()=>{
+ const cases=[
+  ['1位（<tag> & "$"）：本文中2位', '（<tag> & "$"）：本文中2位',true],
+  ['1位：理由', '：理由',true],
+  ['2位（理由）','2位（理由）',false],
+  ['1位と僅差','1位と僅差',false],
+  ['本文1位（理由）','本文1位（理由）',false],
+  ['1位','1位',false],
+  ['1位（）','1位（）',false],
+ ];
+ const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ for(const [reason,expected,dedup] of cases){
+  const rec={bets:{main:['1-2-3']},main_rank_reasons:[{ticket:'1-2-3',rank:1,reason}]};
+  const before=JSON.stringify(rec);
+  const html=api.renderRankedMain(rec);
+  const m=html.match(/<small class="ticket-reason"([^>]*)>([\s\S]*?)<\/small>/);
+  assert.ok(m,reason);
+  assert.equal(m[2],esc(expected),reason);
+  assert.equal((m[1].match(/ data-original-reason="([^"]*)"/)||[])[1],dedup?esc(reason):undefined,reason);
+  assert.equal(JSON.stringify(rec),before,reason);
+  assert.equal(api.mainTicketReason(rec,'1-2-3',0).reason,reason);
+ }
 });
