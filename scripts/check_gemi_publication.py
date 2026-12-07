@@ -33,6 +33,7 @@ def main():
     v8_holds = []
     for date, item in issues.items():
         if not item.get('gemi_json'):
+            require(not item.get('gemi_public_sha256'), date+': indexed SHA without public path')
             continue
         raw = read_bytes(item['gemi_json'])
         doc = json.loads(raw)
