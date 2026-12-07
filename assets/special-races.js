@@ -205,7 +205,11 @@
       if(state.loading||document.visibilityState==='hidden')return;
       state.loading=true;
       try{
-        const feed=window.OchaPReaderTransport?await window.OchaPReaderTransport.readResult(date):await fetch('./data/public-results/'+date+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():null);
+        const [feed,latestForecasts]=await Promise.all([
+          window.OchaPReaderTransport?window.OchaPReaderTransport.readResult(date):fetch('./data/public-results/'+date+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():null),
+          window.OchaPReaderTransport?window.OchaPHitReporters?.load(date).catch(()=>null):null
+        ]);
+        if(latestForecasts)state.forecasts=latestForecasts;
         if(!feed)return;
         const bulletin=window.OchaPConsensus.readBulletin(feed,date);
         if(headerState!==state||!bulletin||bulletin.checkedAt<(state.bulletin?.checkedAt??-Infinity))return;
