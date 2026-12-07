@@ -32,7 +32,8 @@
     try {
       const prior=history.state;
       if(prior!==null && (typeof prior!=='object'||Array.isArray(prior))) return;
-      history.replaceState({...prior,[key]:snapshot},'');
+      if(JSON.stringify(prior?.[key])!==JSON.stringify(snapshot))
+        history.replaceState({...prior,[key]:snapshot},'');
     } catch (_) {}
   }
   function recover(saved) {
@@ -67,6 +68,11 @@
   const boot=window.__OCHAP_READER_HISTORY_ENTRY__;
   // The boot snapshot is consumed only once, never on a later same-document traversal.
   if(boot?.date===date)requestAnimationFrame(()=>{recover(boot);capture();});
+  // Save explicit changes before same-document link navigation as well as pagehide.
+  for(const el of [venue,race])el.addEventListener('input',e=>{if(e.isTrusted)capture();});
+  document.addEventListener('click',e=>{
+    if(e.isTrusted&&e.target.closest?.('button,a,summary'))capture();
+  });
   window.addEventListener('pagehide',capture);
   window.addEventListener('pageshow',e=>{
     if(e.persisted)requestAnimationFrame(()=>recover(history.state?.[key]));
