@@ -25,7 +25,7 @@
         density:allowedDensity.has(o.density)?o.density:'normal',finance:o.finance===true};
     } catch (_) {return {...defaults};}
   };
-  let settings=readSettings(),activeDate='',rows=new Map(),forecasts={},serial=0;
+  let settings=readSettings(),activeDate='',rows=new Map(),forecasts={},serial=0,lastGoodDate='',lastChecked=-Infinity,stale=false;
   const detailInitial=new WeakMap();
   const oneYen=x=>Number.isFinite(x)?x.toLocaleString('ja-JP')+'円':'未取得';
   const resultId=r=>'v'+r.venue_code+'-r'+r.race_no;
@@ -331,7 +331,7 @@
       elements.finance.checked=settings.finance;
       const total=[...rows.values()].filter(x=>x.official).length;
       const api=rows.size-total;
-      elements.status.textContent='掲載結果 '+rows.size+'R（公式確認 '+total+'R／API速報 '+api+'R）・3連単100円単位';
+      elements.status.textContent='掲載結果 '+rows.size+'R（公式確認 '+total+'R／API速報 '+api+'R）・3連単100円単位'+(stale?'｜更新失敗・前回取得分を表示中':'');
     }
   }
   function store(){
@@ -379,17 +379,23 @@
   async function loadResults(){
     const date=board?dateSelector?.value:window.__OCHAP_SELECTED_DATE__;
     if(!strictDate(date))return;
-    const request=++serial;activeDate=date;
+    const request=++serial;
+    if(activeDate!==date){rows=new Map();forecasts={};lastGoodDate='';lastChecked=-Infinity;stale=false;}
+    activeDate=date;
     if(elements)elements.status.textContent='結果データを確認しています。';
     const [data,loaded]=await Promise.all([
-      fetch('./data/public-results/'+date+'.json',{cache:'no-store'})
-        .then(r=>r.ok?r.json():null).catch(()=>null),
+      (window.OchaPReaderTransport?window.OchaPReaderTransport.readResult(date):fetch('./data/public-results/'+date+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():null)).catch(()=>null),
       !board&&window.OchaPHitReporters?.load?window.OchaPHitReporters.load(date).catch(()=>null):Promise.resolve(null)
     ]);
     if(request!==serial)return;
-    forecasts=loaded||{};
+    if(loaded)forecasts=loaded;
+    const checked=Date.parse(data?.checked_at_jst);
+    if(data?.schema_version!=='1.0'||data.date!==date||!Array.isArray(data.races)||(Number.isFinite(checked)&&checked<lastChecked)){
+      stale=true;render();if(elements&&lastGoodDate!==date)elements.status.textContent='結果データを取得できません。';return;
+    }
+    stale=false;lastGoodDate=date;if(Number.isFinite(checked))lastChecked=checked;
     rows=new Map();
-    if(data?.schema_version==='1.0'&&data.date===date&&Array.isArray(data.races)){
+    {
       for(const rec of data.races){
         const row=classify(rec,date);
         if(row)rows.set(resultId(row),row);
