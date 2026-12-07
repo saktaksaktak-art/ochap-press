@@ -1,4 +1,4 @@
-/* No.12-B: recover invalid history-restored selectors only. */
+/* Restore the selection belonging to this browser history entry. */
 (() => {
   'use strict';
   const date = window.__OCHAP_SELECTED_DATE__;
@@ -16,35 +16,62 @@
   if (!date || !venue || !race) return;
   const key = 'ochapReaderHistoryV1';
   const valid = (el,value) => typeof value==='string' && value!=='' && [...el.options].some(o=>o.value===value && !o.disabled);
-  let snapshot = null;
+  const targetFor=(v,r)=>[...document.querySelectorAll('article[id][data-venue][data-race]')]
+    .find(a=>a.dataset.venue===v&&a.dataset.race===r);
+  const forecast=()=>!nav||nav.querySelector('[aria-pressed=true]')?.dataset.view==='forecast';
+  const reporterOf=a=>a?.dataset.ochapReporterActive==='gemi'?'gemi':'ocha';
+  const linkedTarget=()=> {
+    const target=document.getElementById(location.hash.slice(1));
+    return target?.matches('article[id][data-venue][data-race]')?target:null;
+  };
   function capture() {
     if (!valid(venue,venue.value) || !valid(race,race.value)) return;
-    snapshot={date,venue:venue.value,race:race.value};
+    const a=targetFor(venue.value,race.value);
+    const snapshot={date,venue:venue.value,race:race.value,hash:location.hash,
+      reporter:a?reporterOf(a):null};
     try {
       const prior=history.state;
       if(prior!==null && (typeof prior!=='object'||Array.isArray(prior))) return;
       history.replaceState({...prior,[key]:snapshot},'');
     } catch (_) {}
   }
-  function recover() {
-    if (valid(venue,venue.value) && valid(race,race.value)) return;
-    const saved = snapshot?.date===date ? snapshot : history.state?.[key];
-    const target = document.getElementById(location.hash.slice(1));
-    const linked = target?.matches('article[id][data-venue][data-race]') ? target.dataset : null;
+  function recover(saved) {
+    if(!forecast())return;
+    const linked=linkedTarget();
+    const owns=saved?.date===date&&saved.hash===location.hash&&valid(venue,saved.venue)&&valid(race,saved.race);
+    // A direct race link is authoritative, even when a different entry was saved.
+    const useSaved=owns&&(!linked||saved.venue===linked.dataset.venue&&saved.race===linked.dataset.race);
+    const invalid=!valid(venue,venue.value)||!valid(race,race.value);
+    if(!useSaved&&!invalid)return;
     let changed=false;
     for (const [el,name] of [[venue,'venue'],[race,'race']]) {
-      if (valid(el,el.value)) continue;
-      const value=valid(el,linked?.[name])?linked[name]:
+      const value=useSaved?saved[name]:valid(el,el.value)?el.value:
+        valid(el,linked?.dataset[name])?linked.dataset[name]:
         saved?.date===date&&valid(el,saved[name])?saved[name]:
         valid(el,'all')?'all':null;
-      if(value!==null){el.value=value;changed=true;}
+      if(value!==null&&el.value!==value){el.value=value;changed=true;}
     }
-    if(changed) race.dispatchEvent(new Event('input',{bubbles:true}));
+    if(changed) {
+      const q=document.getElementById('query');if(q)q.value='';
+      race.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    if(useSaved) {
+      const a=targetFor(venue.value,race.value);
+      if(a&&['ocha','gemi'].includes(saved.reporter)&&reporterOf(a)!==saved.reporter) {
+        const button=[...a.querySelectorAll(':scope > .ochap-report-tabs button')].find(b=>
+          saved.reporter==='gemi'?b.textContent.includes('Gemi兄'):b.textContent.includes('お茶P'));
+        if(button&&button.getAttribute('aria-pressed')!=='true')button.click();
+      }
+    }
   }
+  const boot=window.__OCHAP_READER_HISTORY_ENTRY__;
+  // The boot snapshot is consumed only once, never on a later same-document traversal.
+  if(boot?.date===date)requestAnimationFrame(()=>{recover(boot);capture();});
   window.addEventListener('pagehide',capture);
   window.addEventListener('pageshow',e=>{
-    if(e.persisted||performance.getEntriesByType('navigation')[0]?.type==='back_forward')
-      requestAnimationFrame(recover);
+    if(e.persisted)requestAnimationFrame(()=>recover(history.state?.[key]));
+    else if(!boot&&performance.getEntriesByType('navigation')[0]?.type==='back_forward')
+      requestAnimationFrame(()=>recover(history.state?.[key]));
   });
-  window.addEventListener('popstate',()=>requestAnimationFrame(recover));
+  window.addEventListener('popstate',e=>requestAnimationFrame(()=>recover(e.state?.[key])));
 })();
