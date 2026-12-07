@@ -205,9 +205,8 @@
       if(state.loading||document.visibilityState==='hidden')return;
       state.loading=true;
       try{
-        const response=await fetch('./data/public-results/'+date+'.json',{cache:'no-store'});
-        if(!response.ok)return;
-        const feed=await response.json();
+        const feed=window.OchaPReaderTransport?await window.OchaPReaderTransport.readResult(date):await fetch('./data/public-results/'+date+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():null);
+        if(!feed)return;
         const bulletin=window.OchaPConsensus.readBulletin(feed,date);
         if(headerState!==state||!bulletin||bulletin.checkedAt<(state.bulletin?.checkedAt??-Infinity))return;
         state.bulletin=bulletin;state.cancellations=readCancellations(feed,date);refreshResultHeaders();
@@ -216,7 +215,10 @@
     };
     update();
     if(headerTimer!==null)clearInterval(headerTimer);
-    if(jstDay(new Date())===date)headerTimer=setInterval(update,90000);
+    if(jstDay(new Date())===date)headerTimer=setInterval(()=>{
+      if(jstDay(new Date())!==date||headerState!==state){clearInterval(headerTimer);headerTimer=null;return;}
+      update();
+    },90000);
   }
 
   function load(date,issue,forecasts){
