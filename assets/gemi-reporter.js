@@ -107,7 +107,8 @@
       const {rank, reason} = mainTicketReason(rec, combo, index);
       const rankHtml = rank != null ? '<small class="ticket-rank">'+rank+'位</small>' : '';
       const shownReason = displayRankReason(rank, reason);
-      const reasonHtml = shownReason ? '<small class="ticket-reason" style="display:block;white-space:normal;overflow-wrap:anywhere;font-weight:400">'+esc(shownReason)+'</small>' : '';
+      const originalReasonAttr = shownReason !== reason ? ' data-original-reason="'+esc(reason)+'"' : '';
+      const reasonHtml = shownReason ? '<small class="ticket-reason"'+originalReasonAttr+' style="display:block;white-space:normal;overflow-wrap:anywhere;font-weight:400">'+esc(shownReason)+'</small>' : '';
       return renderCombo(combo).replace('<div class="combo">', () => '<div class="combo" data-ticket="'+esc(combo)+'">'+rankHtml).replace('</div>', () => reasonHtml+'</div>');
     }).join('');
   }
@@ -663,7 +664,8 @@
       : esc(comboStr);
     const rankHtml = showRank ? `<small>${rankNum}位</small>` : '';
     const shownReason = showRank ? displayRankReason(rankNum, reasonStr) : reasonStr;
-    const rsnHtml = shownReason ? `<small class="ticket-reason">${esc(shownReason)}</small>` : '';
+    const originalReasonAttr = shownReason !== reasonStr ? ' data-original-reason="'+esc(reasonStr)+'"' : '';
+    const rsnHtml = shownReason ? `<small class="ticket-reason"${originalReasonAttr}>${esc(shownReason)}</small>` : '';
     return `<b class="ticket">${rankHtml}${comboHtml}${rsnHtml}</b>`;
   }
 
