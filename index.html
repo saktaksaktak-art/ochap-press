@@ -22,9 +22,11 @@
     if(!issuePath || !/^[a-zA-Z0-9._/-]+$/.test(issuePath) || issuePath.startsWith('/') || issuePath.split('/').includes('..'))throw new Error('選択日の新聞が見つかりません');
     const result=await fetch('./'+issuePath,{cache:'no-store'});
     if(!result.ok)throw new Error('新聞HTMLを取得できません（HTTP '+result.status+'）');
-    let source;
+    let source, methodArchiveBytes;
     if(issue.compression==='base64gzip'){
-      const ascii=(await result.text()).trim();
+      // Reuse the already received archive bytes for the independently pinned display supplement.
+      if(date==='2026-12-07')methodArchiveBytes=new Uint8Array(await result.arrayBuffer());
+      const ascii=(methodArchiveBytes?new TextDecoder().decode(methodArchiveBytes):await result.text()).trim();
       if(!/^[A-Za-z0-9+/=]+$/.test(ascii))throw new Error('過去号の圧縮データが不正です');
       const raw=atob(ascii);
       const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
@@ -96,13 +98,15 @@
       '<script src="./assets/reader-course-copy.js?v=2"></'+'script>'+
       '<script src="./assets/reader-table-layout.js?v=3"></'+'script>'+
       (date>='2026-11-16'?'<script src="./assets/reader-st-supplement.js?v=2"></'+'script>':'')+
-      (date>='2026-11-16'?'<script type="module" src="./assets/reader-course-baseline.mjs?v=3"></'+'script>':'');
+      (date>='2026-11-16'?'<script type="module" src="./assets/reader-course-baseline.mjs?v=3"></'+'script>':'')+
+      (date==='2026-12-07'?'<script type="module" src="./assets/reader-method-supplement-boot.mjs?v=1"></'+'script>':'');
     source=source.replace(/<\/head>/i,headTags+'</head>');
     source=source.replace(/<\/body>/i,extraScripts+'</'+'body>');
     // Keep publication evidence in its JSON response and runtime state, never in a DOM script element.
     document.open();
     window.__OCHAP_ISSUE_INDEX__=manifest;
     window.__OCHAP_SELECTED_DATE__=date;
+    if(methodArchiveBytes)window.__OCHAP_METHOD_ARCHIVE_BYTES__=methodArchiveBytes;
     // Preserve this entry before the injected view initializer rewrites history.state.
     window.__OCHAP_READER_HISTORY_ENTRY__=historyEntry?.date===date?historyEntry:null;
     document.write(source);document.close();
