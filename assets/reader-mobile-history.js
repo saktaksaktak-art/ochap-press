@@ -63,13 +63,23 @@
           saved.reporter==='gemi'?b.textContent.includes('Gemi兄'):b.textContent.includes('お茶P'));
         if(button&&button.getAttribute('aria-pressed')!=='true')button.click();
       }
+      return a;
     }
   }
   const boot=window.__OCHAP_READER_HISTORY_ENTRY__;
   // The boot snapshot is consumed only once, never on a later same-document traversal.
   if(boot?.date===date||linkedTarget())requestAnimationFrame(()=>{
     if(!forecast())return;
-    recover(boot);
+    const restored=recover(boot);
+    if(!location.hash&&performance.getEntriesByType('navigation')[0]?.type==='reload'
+        &&restored?.getClientRects().length){
+      const bounds=restored.getBoundingClientRect(), height=window.innerHeight;
+      const heading=restored.querySelector(':scope > .race-head h2');
+      // A border at the bottom of the screen does not expose the race heading.
+      if(bounds.bottom<=0||bounds.top>=height
+          ||(bounds.top>=0&&heading&&heading.getBoundingClientRect().bottom>height))
+        restored.scrollIntoView({block:'start',behavior:'instant'});
+    }
     capture();
   });
   const raceLink=e=>e.target.closest?.('a.racejump[href^="#"]');

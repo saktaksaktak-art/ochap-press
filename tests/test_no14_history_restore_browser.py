@@ -118,6 +118,25 @@ def test_explicit_reset_from_link(page, base):
     entry(page, "all", "all", None)
 
 
+def test_saved_race_in_view_after_reload(page, base):
+    page.set_viewport_size({"width": 390, "height": 850})
+    page.goto(base + "?date=2026-12-06")
+    page.locator("#venue").select_option("23")
+    page.locator("#race").select_option("7")
+    card = page.locator("#v23-r7")
+    expect(card).to_be_visible()
+    card.locator(".ochap-report-tabs button").filter(has_text="Gemi兄").click()
+    entry(page, "23", "7", "gemi", date="2026-12-06")
+    page.reload()
+    selection(page, "23", "7", "Gemi兄", date="2026-12-06")
+    entry(page, "23", "7", "gemi", date="2026-12-06")
+    expect(card).to_be_in_viewport()
+    print(json.dumps(card.evaluate("""card => ({
+        target: card.id, top: card.getBoundingClientRect().top,
+        viewport: [innerWidth, innerHeight], scrollY
+    })""")), flush=True)
+
+
 def test_existing_state(page, base):
     page.goto(base + ISSUE + "#v7-r10")
     selection(page, "7", "10", "お茶P")
@@ -158,6 +177,7 @@ def main():
         test_individual_digest_link,
         test_direct_link,
         test_explicit_reset_from_link,
+        test_saved_race_in_view_after_reload,
         test_existing_state,
         test_edition_traversal,
     ]
