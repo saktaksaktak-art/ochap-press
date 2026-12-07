@@ -1,0 +1,7 @@
+# R04-B-1 過去号・決まり手表示補完（隔離候補）
+- 発行時 archive Blob 7aae5a13b3d680e91163ccad3d5b206818b285c7、base64 SHA256 4d4b7787a4e7734c1601ce35c5f0084ffc6838274af34064a27e75d23b92ac33、HTML SHA256 d2ae592bec16cc8b96e2f1e5204bfc0d154f2b1b1bae2bcc0fbd3729308b4c77。発行時と現行 GitHub Blob 一致、Drive base64 実バイトと発行レシート一致。
+- 親入力 SHA256 5f2428a9f5905e5131e2ddbf10dadd02824e1777f97cfedafe9610df71819849、実効入力 SHA256 1829a21357fd514073db53054b19b6f82d88664994775c3f9f64be780fa8b85a。11バッチの凍結JSON実SHA・receipt・fixed_input_reference、132R/792艇の登録番号をアーカイブと照合。保存済み資料のみ。
+- 私的候補は一般戦108R/648艇（observed646/no_starts2）。SG/G1 24R/144艇は専用資料不足、Gemi兄は独立原本の結合不足で対象外。候補データの公衆公開・コミットはこのPRに含めない。
+- 新規読込モジュールは独立承認済み binding（date/reporter/archive_sha256/parent_sha256/effective_sha256/payload_sha256）と実際のアーカイブ応答バイトが必要。自己申告SHAのみでは認証しない。既存indexのアーカイブ取得バイトを再利用する接続は別承認。UIロック・正常版SHAは変更しない。初期記者状態が未確定なら表示しない。記者切替の属性を監視し、Gemi兄では補足を外す。
+- 原表の既存数値、全国平均フッター、予想、買い目、履歴、戦績、原本を改変しない。欠損セルのみ別表で明示。無効データは fail closed。追加HTTP原典取得なし。
+- 16オフライン単体試験をPRの自然起動CIに追加。実ブラウザでの表示・履歴・記者切替、実データ候補とモジュールの結合、補足データの公衆公開、index/ロック接続は次工程。現行サイトでこのモジュールはまだ起動しない。
