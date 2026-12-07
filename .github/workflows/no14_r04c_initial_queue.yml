@@ -1,0 +1,25 @@
+name: No14 R04C initial queue offline
+on:
+  push:
+    branches: [no14-r04c-initial-queue-20261208]
+    paths:
+      - 'scripts/official_k_initial_queue.py'
+      - 'tests/test_official_k_initial_queue.py'
+      - '.github/workflows/no14_r04c_initial_queue.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Offline fixture tests only
+        run: |
+          python -m py_compile scripts/official_k_initial_queue.py
+          python -m unittest discover -s tests -p 'test_official_k_initial_queue.py' -v
