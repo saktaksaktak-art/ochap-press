@@ -926,6 +926,7 @@
       // Indexed transport failure: plain display fallback only; never used to score indexed bytes.
     }
     for (const path of [`./data/gemi/${date}.json`, `./data/gemi/${date}.json.gz.b64.txt`]) {
+      if(transport?.validPath(date,indexed)&&path==='./'+indexed)continue;
       try {
         const resp = await fetch(path, { cache: 'no-store' });
         if (!resp.ok) continue;
@@ -1073,7 +1074,7 @@
       addGlobalReporterControl();
       syncFloatingSwitch();
     }
-  window.addEventListener('ochap:gemi-transport-ready',event=>{
+  window.addEventListener?.('ochap:gemi-transport-ready',event=>{
     const indexed=window.__OCHAP_ISSUE_INDEX__?.issues?.find(x=>x.date===issueDate)?.gemi_json;
     if(event.detail?.date===issueDate&&event.detail.path===indexed)applyGemiIssue(event.detail.doc);
   });
