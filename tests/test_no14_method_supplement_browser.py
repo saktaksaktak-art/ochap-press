@@ -50,9 +50,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
     page.locator("#race").select_option("1")
     a=page.locator("#v10-r1")
     expect(a).to_be_visible()
-    section=a.locator("details").filter(has_text="コースデータ・決まり手").first
-    if section.count()==0:section=a.locator(".ochap-method-supplement").locator("..")
-    section.locator("summary").click()
+    # Open the compact docket using its own summary, not the nested summaries.
+    docket=a.locator(":scope > .copy > .compact-docket")
+    expect(docket).to_have_count(1)
+    section=docket.locator(":scope > details").filter(has=page.locator(".ochap-method-supplement"))
+    expect(section).to_have_count(1)
+    if not docket.evaluate("el=>el.open"):docket.locator(":scope > summary").click()
+    if not section.evaluate("el=>el.open"):section.locator(":scope > summary").click()
     expect(a.locator(".ochap-method-supplement")).to_be_visible()
     original=a.locator(".ochap-method-table").inner_html()
     # Buy tickets/forecast prose remain untouched when the supplemental pane mounts/unmounts.
