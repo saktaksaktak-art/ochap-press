@@ -7,11 +7,11 @@
   const now=()=>Date.now();
   // Short reuse only; existing callers retain their own refresh cadence and validation.
   // Failure is never cached as a successful empty result.
-  function readResult(date){
+  function readResult(date,{force=false}={}){
     if(!validDate(date))return Promise.resolve(null);
     let slot=results.get(date);
     if(slot?.pending)return slot.pending;
-    if(slot?.value&&now()-slot.at<10000)return Promise.resolve(slot.value);
+    if(!force&&slot?.value&&now()-slot.at<10000)return Promise.resolve(slot.value);
     slot={};results.set(date,slot);
     slot.pending=Promise.resolve().then(async()=>{
       try{
