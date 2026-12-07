@@ -1,0 +1,47 @@
+name: No13 C1 lazy Gemi delta
+on:
+  pull_request:
+    paths:
+      - 'assets/gemi-reporter.js'
+      - 'assets/press-roles.js'
+      - 'index.html'
+      - 'scripts/check_special_browser.py'
+      - 'tests/test_no13_c1_lazy.cjs'
+      - '.github/workflows/no13_c1_lazy.yml'
+permissions:
+  contents: read
+jobs:
+  lazy:
+    if: github.head_ref == 'no13-c1-lazy-gemi-20261207'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cf8a63b7b39945ea208dd9d70f3ace5474b331aa
+          path: baseline
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /index.html
+            /assets/gemi-reporter.js
+            /assets/press-roles.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Browser dependency
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Fixed parent and candidate differential
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/no13-c1-http.log 2>&1 &
+          node tests/test_no13_c1_lazy.cjs
+      - name: Reader syntax
+        run: |
+          node --check assets/gemi-reporter.js
+          node --check assets/press-roles.js
+          python3 -m py_compile scripts/check_special_browser.py
