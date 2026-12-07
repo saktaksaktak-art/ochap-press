@@ -237,7 +237,9 @@
   });
   // URL date selects the edition; never apply a saved state from a different issue.
   // A supplied hash, non-forecast view or history navigation is authoritative.
-  if(historyReturn||initial.hash||initial.searchParams.get('view')&&initial.searchParams.get('view')!=='forecast'
+  const entry=window.__OCHAP_READER_HISTORY_ENTRY__;
+  const entryOwnsSelection=entry?.date===date&&entry.hash===initial.hash&&option(venue,entry.venue)&&option(race,entry.race);
+  if(historyReturn||entryOwnsSelection||initial.hash||initial.searchParams.get('view')&&initial.searchParams.get('view')!=='forecast'
       ||!last||last.date!==date||!['ocha','gemi'].includes(last.reporter)
       ||typeof last.venue!=='string'||!Number.isInteger(last.race))return;
   const target=articles.find(a=>a.dataset.venue===last.venue&&Number(a.dataset.race)===last.race);
