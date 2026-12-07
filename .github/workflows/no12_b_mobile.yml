@@ -12,7 +12,7 @@ permissions:
 jobs:
   mobile:
     if: github.head_ref == 'no12-b-mobile-reader-20261207'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
