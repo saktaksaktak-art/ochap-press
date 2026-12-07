@@ -11,7 +11,12 @@
     const manifest=await listResponse.json();
     if(!manifest || !Array.isArray(manifest.issues) || !manifest.issues.length)throw new Error('日付一覧が不正です');
     const query=new URL(location.href).searchParams.get('date');
-    const date=manifest.issues.some(x=>x.date===query)?query:manifest.default_date;
+    const navigation=performance.getEntriesByType('navigation')[0]?.type;
+    const historyEntry=navigation==='back_forward'||navigation==='reload'
+      ? history.state?.ochapReaderHistoryV1 : null;
+    const savedDate=query===null && historyEntry?.hash===location.hash && historyEntry.date;
+    const date=manifest.issues.some(x=>x.date===query)?query:
+      savedDate && manifest.issues.some(x=>x.date===savedDate)?savedDate:manifest.default_date;
     const issue=manifest.issues.find(x=>x.date===date);
     const issuePath=issue?.reader_path||issue?.path;
     if(!issuePath || !/^[a-zA-Z0-9._/-]+$/.test(issuePath) || issuePath.startsWith('/') || issuePath.split('/').includes('..'))throw new Error('選択日の新聞が見つかりません');
@@ -83,11 +88,11 @@
       '<script src="./assets/consensus.js?v=20261207-no13b"></'+'script>'+
       '<script src="./assets/special-races.js?v=20261207-no13b"></'+'script>'+
       '<script src="./assets/favorite-venues.js?v=1"></'+'script>'+
-      '<script src="./assets/press-roles.js?v=20261207-no13c1"></'+'script>'+
+      '<script src="./assets/press-roles.js?v=20261207-no14r02b"></'+'script>'+
       '<script src="./assets/ticket-colors.js?v=1"></'+'script>'+
       '<script src="./assets/compact-reader.js?v=1"></'+'script>'+
-      '<script src="./assets/reader-jump.js?v=5"></'+'script>'+
-      '<script src="./assets/reader-mobile-history.js?v=1"></'+'script>'+
+      '<script src="./assets/reader-jump.js?v=6"></'+'script>'+
+      '<script src="./assets/reader-mobile-history.js?v=3"></'+'script>'+
       '<script src="./assets/reader-course-copy.js?v=2"></'+'script>'+
       '<script src="./assets/reader-table-layout.js?v=3"></'+'script>'+
       (date>='2026-11-16'?'<script src="./assets/reader-st-supplement.js?v=2"></'+'script>':'')+
@@ -98,6 +103,8 @@
     document.open();
     window.__OCHAP_ISSUE_INDEX__=manifest;
     window.__OCHAP_SELECTED_DATE__=date;
+    // Preserve this entry before the injected view initializer rewrites history.state.
+    window.__OCHAP_READER_HISTORY_ENTRY__=historyEntry?.date===date?historyEntry:null;
     document.write(source);document.close();
   }catch(err){showError(err.message||String(err));}
 })();
