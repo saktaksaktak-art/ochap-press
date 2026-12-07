@@ -10,9 +10,13 @@ from gemi_v8_contract import V8, check_v8, version_main_count, require, valid_sh
 
 ROOT = Path(__file__).resolve().parents[1]
 
-def read_bytes(path):
+def read_bytes(path, *, allow_terminal_newline=False):
     raw = (ROOT / path).read_bytes()
     if path.endswith('.gz.b64.txt'):
+        # Some pre-pin historical transports have exactly one trailing LF/CRLF.
+        # Keep the strict original behavior for pinned editions.
+        if allow_terminal_newline:
+            raw = raw.removesuffix(b'\r\n') if raw.endswith(b'\r\n') else raw.removesuffix(b'\n')
         return gzip.decompress(base64.b64decode(raw, validate=True))
     if path.endswith('.gz'):
         return gzip.decompress(raw)
@@ -35,7 +39,7 @@ def main():
         if not item.get('gemi_json'):
             require(not item.get('gemi_public_sha256'), date+': indexed SHA without public path')
             continue
-        raw = read_bytes(item['gemi_json'])
+        raw = read_bytes(item['gemi_json'], allow_terminal_newline=not item.get('gemi_public_sha256'))
         doc = json.loads(raw)
         if doc.get('schema_version') == V8:
             require(doc.get('date') == date, date+": v8 issue date")
