@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const {gzipSync}=require('node:zlib');
 const {webcrypto}=require('node:crypto');
+const {execFileSync}=require('node:child_process');
 const src=fs.readFileSync('assets/reader-transport.js','utf8');
 const hit=fs.readFileSync('assets/hit-reporters.js','utf8');
 const day='2026-12-07',other='2026-12-06';
@@ -91,5 +92,22 @@ test('syntax and transport wiring retain protected reader checks',()=>{
   const i=fs.readFileSync('index.html','utf8');
   assert(i.indexOf('reader-transport.js')<i.indexOf('hit-reporters.js'));
   const l=fs.readFileSync('scripts/check_press_ui_lock.sh','utf8');
-  assert(l.includes('check "index.html" "b3f5d0037d4c05eab1a0f88c43a6048cf156d80e"'));
+  const matches=[...l.matchAll(/^check "index\.html" "([a-f0-9]{40})"/gm)];
+  assert.equal(matches.length,1);
+  assert.equal(execFileSync('git',['hash-object','index.html'],{encoding:'utf8'}).trim(),matches[0][1]);
+});
+
+test('manual refresh bypasses success cache but shares ongoing request',async()=>{
+  let n=0;const s=setup(()=>new Response(JSON.stringify({...feed(),races:[{race_no:++n}]})));
+  assert.equal((await s.t.readResult(day)).races[0].race_no,1);
+  assert.equal((await s.t.readResult(day)).races[0].race_no,1);
+  const [a,b,c]=await Promise.all([s.t.readResult(day,{force:true}),s.t.readResult(day,{force:true}),s.t.readResult(day)]);
+  assert.equal(a,b);assert.equal(b,c);assert.equal(a.races[0].race_no,2);assert.equal(s.calls.length,2);
+  assert.equal((await s.t.readResult(day)).races[0].race_no,2);assert.equal(s.calls.length,2);
+});
+test('failed forced refresh does not cache failure and next caller recovers',async()=>{
+  let n=0;const s=setup(()=>++n===2?new Response('',{status:503}):new Response(JSON.stringify({...feed(),races:[{race_no:n}]})));
+  assert.equal((await s.t.readResult(day)).races[0].race_no,1);
+  assert.equal(await s.t.readResult(day,{force:true}),null);
+  assert.equal((await s.t.readResult(day)).races[0].race_no,3);assert.equal(s.calls.length,3);
 });
