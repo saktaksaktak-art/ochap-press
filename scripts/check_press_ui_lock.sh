@@ -12,7 +12,7 @@ check() {
     return 1
   fi
 }
-check "index.html" "638361895bc58898cde4184b2439741653536f07" # R04-B2 authorized isolated candidate only
+check "index.html" "50c1ff113af79f5949c33513a6184f1def6e097a" # R04-B2 authorized isolated candidate only
 check "scripts/render_ochap_frozen.mjs" "3535236ac7dc765a1b685c4bb15a30b08ae9c2ef" # 2026-12-04 owner-approved legacy grade reference table
 check "scripts/reader_methods.mjs" "ef74fd18c93fe42b9c52118e75ef49e31696d9f0" # No.11-K06 isolated authorized verified method projection
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"

@@ -18,3 +18,16 @@
 #ochap-issue-datebar select#ochap-issue-date{flex:0 0 auto;width:9.5rem;min-width:9.5rem;max-width:100%;white-space:nowrap}
 #ochap-issue-datebar label,#ochap-issue-datebar .ochap-issue-refresh{flex:0 0 auto;white-space:nowrap}
 @media(max-width:430px){#ochap-issue-datebar .ochap-issue-refresh{padding-inline:8px;font-size:13px}}
+
+/* No16-C: override archived search-input sizing for only the two closing filters. */
+#ochap-public-panels #ochap-special-view label.special-closed-label,
+#ochap-public-panels #ochap-favorites-view label.favorite-closed-toggle{
+  display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;
+  flex:0 0 auto!important;width:max-content!important;max-width:100%!important;min-height:44px!important;
+  box-sizing:border-box;white-space:nowrap!important;text-align:left!important;cursor:pointer
+}
+#ochap-public-panels #ochap-special-view .special-closed-label input[type="checkbox"],
+#ochap-public-panels #ochap-favorites-view .favorite-closed-toggle input[type="checkbox"]{
+  box-sizing:border-box!important;flex:0 0 18px!important;width:18px!important;min-width:18px!important;max-width:18px!important;
+  height:18px!important;margin:0!important;padding:0!important
+}
