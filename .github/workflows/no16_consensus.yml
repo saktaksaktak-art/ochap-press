@@ -1,0 +1,99 @@
+name: No16 newspaper agreement repair
+on:
+  pull_request:
+    paths:
+      - 'assets/date-nav.js'
+      - 'assets/reader-mobile-controls.css'
+      - 'assets/consensus.js'
+      - 'scripts/*no16*'
+      - 'scripts/build_missing_consensus.py'
+      - 'scripts/enrich_consensus_categories.py'
+      - '.github/workflows/no16_consensus.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'archives/**'
+      - 'data/gemi/**'
+      - 'data/issue-index.json'
+      - 'scripts/build_missing_consensus.py'
+      - '.github/workflows/no16_consensus.yml'
+permissions:
+  contents: read
+concurrency:
+  group: no16-consensus-${{ github.event_name == 'push' && 'main' || github.ref }}
+  cancel-in-progress: false
+jobs:
+  isolated:
+    if: github.event_name == 'pull_request' && github.head_ref == 'no16-date-consensus-repair-20261208' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify actual dated archive and existing comparison contract
+        run: |
+          bash scripts/check_press_ui_lock.sh
+          node --check assets/date-nav.js
+          node --check assets/consensus.js
+          python scripts/test_no16_consensus.py
+          node scripts/test_no16_reader.js
+          node scripts/test_consensus_categories.js
+      - name: Verify actual reader in Chromium
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          python scripts/test_no16_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: no16-derived-consensus
+          path: data/consensus/2026-12-08.json
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build missing derived data only, on source publication
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dates="$(git diff --name-only "$BEFORE" "$AFTER" -- archives data/gemi | grep -Eo '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | sort -u || true)"
+          dates="$(printf '%s\n%s\n' "$dates" "$(TZ=Asia/Tokyo date +%F)" | sort -u | grep .)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2; do
+            python scripts/build_missing_consensus.py $dates
+            git add -- data/consensus/
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m 'Publish derived newspaper agreement only'
+            if git push origin HEAD:main; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+              exit 0
+            fi
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          exit 1

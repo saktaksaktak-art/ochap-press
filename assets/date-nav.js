@@ -49,7 +49,7 @@
   }, {once:true});
   const heatmap = document.createElement('a');
   heatmap.href = './bc-heatmap.html';
-  heatmap.textContent = '予想成績ヒートマップ';
+  heatmap.textContent = '成績ヒートマップ';
   heatmap.className = 'ochap-issue-refresh';
   toolbar.append(label,chooser,refresh,heatmap);
 
