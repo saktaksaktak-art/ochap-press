@@ -71,6 +71,7 @@
   }
   // Reader-only state, before normalization fills missing reporter arrays.
   function comparisonStatus(r,kind){
+    if(r.comparison_error===true)return 'error';
     const key=ticketKey(kind), common=r[key]??r[key+'_common'];
     if(Array.isArray(common)&&common.length)return 'common';
     const valid=(t,n)=>typeof t==='string'&&t.split('-').length===n&&t.split('-').every(b=>/^[1-6]$/.test(b))&&new Set(t.split('-')).size===n;
@@ -234,6 +235,19 @@
     const dated=/^\.\/data\/public-results\/(\d{4}-\d{2}-\d{2})\.json$/.exec(path);
     return dated&&window.OchaPReaderTransport?window.OchaPReaderTransport.readResult(dated[1]):fetch(path,{cache:'no-store'}).then(r=>r.ok?r.json():null);
   };
+  async function readConsensus(date){
+    const response=await fetch('./data/consensus/'+date+'.json',{cache:'no-store'});
+    if(response.status===404){
+      const issue=window.__OCHAP_ISSUE_INDEX__?.issues?.find(x=>x.date===date);
+      if(issue?.consensus_json)throw Error('registered consensus missing');
+      return {missing:true,waiting:!!issue&&(!issue.gemi_json||issue.gemi_publication_pending===true)};
+    }
+    if(!response.ok)throw Error('consensus HTTP '+response.status);
+    const data=await response.json();
+    if(!data||data.schema_version!=='ochap.public.consensus.v1'||data.date!==date||!Array.isArray(data.races)||!data.races.length)throw Error('invalid consensus');
+    if(data.comparison_status==='error')throw Error('consensus build error');
+    return {data};
+  }
   const tokyoDate=()=>new Date(Date.now()+9*60*60*1000).toISOString().slice(0,10);
   async function mount(root,date,jumpToForecast){
     const previous=mounted.get(root);
@@ -250,14 +264,19 @@
     root.replaceChildren(element('h2','お茶P Gemi兄　予想一致レース'),element('p','読み込み中…'));
     let data;
     try{
-      if(!cache.has(date))cache.set(date,getJSON('./data/consensus/'+date+'.json'));
-      data=await cache.get(date);
-      if(!data||data.schema_version!=='ochap.public.consensus.v1'||data.date!==date||!Array.isArray(data.races))throw Error();
+      if(!cache.has(date))cache.set(date,readConsensus(date));
+      const loaded=await cache.get(date);
+      if(loaded.missing){
+        cache.delete(date);
+        if(mounted.get(root)===state){mounted.delete(root);root.replaceChildren(element('h2','お茶P Gemi兄　予想一致レース'),element('p',loaded.waiting?'片方の記者の予想不足：一致集計待ちです。':'この日の一致予想は未集計です。'));}
+        return;
+      }
+      data=loaded.data;
     }catch(_){
       cache.delete(date);
       if(mounted.get(root)===state){
         mounted.delete(root);
-        root.replaceChildren(element('h2','お茶P Gemi兄　予想一致レース'),element('p','この日の一致予想は未集計です。'));
+        root.replaceChildren(element('h2','お茶P Gemi兄　予想一致レース'),element('p','一致集計または読込エラーです。更新して再確認してください。'));
       }
       return;
     }
@@ -274,7 +293,7 @@
     let kind=new URL(location.href).searchParams.get('bet')==='2'?2:3,venue='',status='',page=0;
     function render(){
       const races=live||data.races;
-      const m=live?liveMetrics(races,kind):data.metrics?.[String(kind)],key=ticketKey(kind),available=races.filter(r=>r[key]?.length);
+      const m=live?liveMetrics(races,kind):data.metrics?.[String(kind)],key=ticketKey(kind),available=races.filter(r=>!r.comparison_error&&r[key]?.length);
       root.replaceChildren(element('h2','お茶P Gemi兄　予想一致レース'));
       const tabs=element('div',undefined,'public-controls consensus-kind');
       [2,3].forEach(k=>{const b=element('button',label[k]);b.type='button';b.setAttribute('aria-pressed',String(kind===k));b.onclick=()=>{kind=k;page=0;const u=new URL(location.href);u.searchParams.set('bet',String(k));history.replaceState(null,'',u.pathname+u.search+u.hash);render();};tabs.append(b);});root.append(tabs);
@@ -334,14 +353,14 @@
         [['ocha','お茶P'],['gemi','Gemi兄']].forEach(([a,n])=>{d.append(element('h4',n),ticketList(r.reporters[a][String(kind)]));});c.append(d);list.append(c);
       });root.append(list);
       const scope=races.filter(r=>!venue||r.venue===venue);
-      const groups={none:[],waiting:[],uncompiled:[]};
+      const groups={none:[],waiting:[],uncompiled:[],error:[]};
       for(const r of scope){
         const state=comparisonStates.get(r.race_id)?.[kind]??'uncompiled';
         if(state!=='common')groups[state].push(r);
       }
       const expected=data.coverage?.expected_races;
       const absent=Number.isInteger(expected)?Math.max(0,expected-data.races.length):0;
-      for(const [key,name] of [['none','一致なし'],['waiting','原稿待ち'],['uncompiled','未集計']]){
+      for(const [key,name] of [['none','集計済み・一致なし'],['waiting','片方の記者の予想不足'],['uncompiled','未集計'],['error','集計エラー']]){
         const group=groups[key];
         if(!group.length)continue;
         const details=element('details',undefined,'public-note');
@@ -351,7 +370,7 @@
       }
       if(absent)root.append(element('p','未集計（全場・比較データ未収録） '+absent+'R','public-note'));
       if(!rows.length)root.append(element('p',status?'該当する条件の一致レースはありません。':
-        groups.waiting.length||groups.uncompiled.length||absent||!scope.length?'一致レースの集計を確認中です。':'該当する一致レースはありません。'));
+        groups.waiting.length||groups.uncompiled.length||groups.error.length||absent||!scope.length?'一致レースの集計を確認中です。':'該当する一致レースはありません。'));
       const pagination=element('div',undefined,'public-controls');
       [['前へ',-1,page===0],['次へ',1,(page+1)*12>=rows.length]].forEach(([n,delta,disabled])=>{const b=element('button',n);b.type='button';b.disabled=disabled;b.onclick=()=>{page+=delta;render();root.querySelector('.consensus-races')?.scrollIntoView({block:'start'});};pagination.append(b);});root.append(pagination);
     }

@@ -12,3 +12,9 @@
 #ochap-public-panels .special-card>details>summary{padding-block:10px}
 .ochap-navy-reader .ochap-report-tabs button{scroll-margin-bottom:110px;scroll-margin-top:calc(var(--ochap-sticky-height,110px) + 8px)}
 @media (max-width:430px){#ochap-issue-datebar{flex-wrap:wrap}#ochap-issue-datebar select{min-width:0;max-width:100%}}
+
+/* No16: the date never shrinks; controls wrap instead. */
+#ochap-issue-datebar{box-sizing:border-box;flex-wrap:wrap;max-width:100%}
+#ochap-issue-datebar select#ochap-issue-date{flex:0 0 auto;width:9.5rem;min-width:9.5rem;max-width:100%;white-space:nowrap}
+#ochap-issue-datebar label,#ochap-issue-datebar .ochap-issue-refresh{flex:0 0 auto;white-space:nowrap}
+@media(max-width:430px){#ochap-issue-datebar .ochap-issue-refresh{padding-inline:8px;font-size:13px}}

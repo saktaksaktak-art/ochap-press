@@ -16,6 +16,9 @@ class NewspaperBets(HTMLParser):
         super().__init__()
         self.stack = []
         self.rows = {}
+        self.seen_groups = {}
+        self.invalid_rows = set()
+        self.declared_ticket = None
         self.race = None
         self.copy = self.heading = self.list_depth = self.ticket_depth = None
         self.group = None
@@ -33,19 +36,24 @@ class NewspaperBets(HTMLParser):
         if self.race and tag == 'div' and 'copy' in classes:
             self.copy = depth
             self.rows[self.race] = {k: [] for k in GROUPS}
+            self.seen_groups[self.race] = set()
         if self.copy is None:
             return
         if tag == 'h3':
             self.heading, self.heading_text = depth, ''
         if tag == 'div' and 'tickets' in classes and self.group:
             self.list_depth = depth
+            if self.group in self.seen_groups[self.race]:
+                self.invalid_rows.add(self.race)
+            self.seen_groups[self.race].add(self.group)
         if self.list_depth and 'ticket' in classes:
             self.ticket_depth, self.ticket_text = depth, ''
+            self.declared_ticket = attrs.get('data-ticket')
 
     def handle_data(self, data):
         if self.heading:
             self.heading_text += data
-        if self.ticket_depth:
+        if self.ticket_depth and 'small' not in self.stack[self.ticket_depth:]:
             self.ticket_text += data
 
     def handle_endtag(self, tag):
@@ -56,9 +64,14 @@ class NewspaperBets(HTMLParser):
         depth = len(self.stack)
         if self.ticket_depth == depth:
             ticket = self.ticket_text.strip()
-            if re.fullmatch(r'[1-6]-[1-6]-[1-6]', ticket) and len(set(ticket.split('-'))) == 3:
+            if self.declared_ticket is not None and self.declared_ticket != ticket:
+                self.invalid_rows.add(self.race)
+            elif re.fullmatch(r'[1-6]-[1-6]-[1-6]', ticket) and len(set(ticket.split('-'))) == 3:
                 self.rows[self.race][self.group].append(ticket)
+            else:
+                self.invalid_rows.add(self.race)
             self.ticket_depth = None
+            self.declared_ticket = None
         if self.list_depth == depth:
             self.list_depth = None
         if self.heading == depth:
