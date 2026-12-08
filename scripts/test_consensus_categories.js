@@ -137,7 +137,7 @@ async function testRefresh(){
   const missingRoot=new Element('section');
   await missingCtx.window.OchaPConsensus.mount(missingRoot,date);
   assert.match(missingRoot.text,/一致なし 1R戸田 1R/);
-  assert.match(missingRoot.text,/原稿待ち 1R江戸川 1R/);
+  assert.match(missingRoot.text,/片方の記者の予想不足 1R江戸川 1R/);
   assert.match(missingRoot.text,/未集計 1R江戸川 2R/);
   assert.match(missingRoot.text,/全場・比較データ未収録） 1R/);
   assert.match(missingRoot.text,/一致レース1R/);

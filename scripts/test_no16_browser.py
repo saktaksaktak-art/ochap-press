@@ -15,10 +15,16 @@ with sync_playwright() as p:
         page.set_viewport_size({'width':w,'height':h})
         box=chooser.bounding_box()
         assert chooser.locator('option:checked').inner_text()=='2026/12/08'
-        result=page.evaluate("""() => {const s=document.querySelector('#ochap-issue-date'),b=document.querySelector('#ochap-issue-datebar'),c=getComputedStyle(s),x=document.createElement('canvas').getContext('2d');x.font=c.font;return {width:s.getBoundingClientRect().width,needed:x.measureText(s.selectedOptions[0].text).width+parseFloat(c.paddingLeft)+parseFloat(c.paddingRight)+24,overflow:b.scrollWidth>b.clientWidth+1}}""")
-        assert box['x']>=0 and box['x']+box['width']<=w+1 and result['width']>=result['needed'] and not result['overflow'],(w,result,box)
+        result=page.evaluate("""() => {const s=document.querySelector('#ochap-issue-date'),b=document.querySelector('#ochap-issue-datebar'),c=getComputedStyle(s),x=document.createElement('canvas').getContext('2d');x.font=c.font;return {width:s.getBoundingClientRect().width,needed:x.measureText(s.selectedOptions[0].text).width+parseFloat(c.paddingLeft)+parseFloat(c.paddingRight)+24,overflow:b.scrollWidth>b.clientWidth+1,documentOverflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1}}""")
+        assert box['x']>=0 and box['x']+box['width']<=w+1 and result['width']>=result['needed'] and not result['overflow'] and not result['documentOverflow'],(w,result,box)
         print('NO16_LAYOUT',w,h,result)
-    assert page.get_by_role('link',name='成績ヒートマップ',exact=True).get_attribute('href')=='./bc-heatmap.html'
+    link=page.get_by_role('link',name='成績ヒートマップ',exact=True)
+    assert link.get_attribute('href')=='./bc-heatmap.html'
+    link.click()
+    page.wait_for_url('**/bc-heatmap.html')
+    page.go_back(wait_until='domcontentloaded')
+    chooser.wait_for(timeout=30000)
+    assert chooser.locator('option:checked').inner_text()=='2026/12/08'
     page.get_by_role('button',name='買い目一致',exact=True).click()
     panel=page.locator('#ochap-consensus-view')
     panel.locator('.consensus-race').first.wait_for(timeout=30000)

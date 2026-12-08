@@ -81,6 +81,10 @@ jobs:
         run: |
           set -euo pipefail
           dates="$(git diff --name-only "$BEFORE" "$AFTER" -- archives data/gemi | grep -Eo '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | sort -u || true)"
+          # Backfill the known missing 12/8 issue once when the builder is introduced.
+          if git diff --name-only "$BEFORE" "$AFTER" | grep -qx "scripts/build_missing_consensus.py"; then
+            dates="$(printf '%s\n%s\n' "$dates" 2026-12-08)"
+          fi
           dates="$(printf '%s\n%s\n' "$dates" "$(TZ=Asia/Tokyo date +%F)" | sort -u | grep .)"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
