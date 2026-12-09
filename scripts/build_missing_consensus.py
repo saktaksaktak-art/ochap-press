@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Derived public newspaper agreement only; never forecasts or formal BC."""
-import argparse, base64, gzip, hashlib, html as html_lib, json, re
+import argparse, base64, gzip, hashlib, html as html_lib, json, re, subprocess
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from enrich_consensus_categories import NewspaperBets, GROUPS
@@ -32,7 +32,39 @@ def reporter(bets):
             '3': sorted({t for k in GROUPS for t in bets[k]})}
 def pair(ocha, gemi):
     return {k: sorted(set(ocha[k]) & set(gemi[k])) for k in ('2', '3')}
-def build(date, root=ROOT):
+ARTICLE = re.compile(r'<article\b([^>]*\bid="(v\d+-r\d+)"[^>]*)>(.*?)</article>', re.S)
+NORMAL = 'normal_m0'
+MIXED = 'ocha_forecast_with_separate_postdeadline_reference'
+
+def published_before(root, archive_path, current, deadlines):
+    """Match exact article bytes in committed dated public archives before each deadline.
+    This is newspaper publication evidence, not independent formal BC certification."""
+    if not current:
+        return {}
+    history = subprocess.run(
+        ['git', '-C', str(root), 'log', '--format=%H%x09%cI', '--', archive_path],
+        check=True, capture_output=True, text=True).stdout.splitlines()
+    remaining = set(current)
+    proofs = {}
+    for line in history:
+        commit, stamp = line.split('\t', 1)
+        observed = datetime.fromisoformat(stamp)
+        eligible = {rid for rid in remaining if observed < deadlines[rid]}
+        if not eligible:
+            continue
+        raw = subprocess.run(['git', '-C', str(root), 'show', commit + ':' + archive_path],
+                             capture_output=True, check=True).stdout
+        prior = gzip.decompress(base64.b64decode(raw)) if archive_path.endswith('.gz.b64.txt') else raw
+        for m in ARTICLE.finditer(prior.decode('utf-8')):
+            rid = m[2]
+            if rid in eligible and m[0] == current[rid]:
+                proofs[rid] = {'commit': commit, 'published_at': stamp}
+                remaining.remove(rid)
+        if not remaining:
+            break
+    return proofs
+
+def build(date, root=ROOT, publication_reader=published_before):
     if not re.fullmatch(r'20\d{2}-\d{2}-\d{2}', date):
         raise ValueError('invalid date')
     path = root / 'data/consensus' / (date + '.json')
@@ -46,12 +78,15 @@ def build(date, root=ROOT):
     if len(issues) != 1:
         raise ValueError('duplicate issue date')
     issue = issues[0]
-    if issue.get('edition_status') != 'normal_m0':
-        return {'status': 'not_normal_m0', 'date': date}
+    edition = issue.get('edition_status')
+    if edition not in (NORMAL, MIXED):
+        return {'status': 'unsupported_edition', 'date': date, 'edition_status': edition}
+    mixed = edition == MIXED
     expected = issue.get('official_target_races') or issue.get('races')
     if not isinstance(expected, int) or not 1 <= expected <= 288:
         raise ValueError('missing race count')
-    if issue.get('forecast_races', issue.get('races')) != expected:
+    published = issue.get('forecast_races', issue.get('races'))
+    if not isinstance(published, int) or not 1 <= published <= expected:
         return {'status': 'waiting_ocha_publication', 'date': date}
     archive_path = issue['path']
     if archive_path not in (f'archives/{date}.html.gz.b64.txt', f'archives/{date}.html'):
@@ -62,8 +97,9 @@ def build(date, root=ROOT):
     source = raw_html.decode('utf-8')
     parser = NewspaperBets()
     parser.feed(source)
-    articles = {}
-    for m in re.finditer(r'<article\b([^>]*\bid="(v\d+-r\d+)"[^>]*)>(.*?)</article>', source, re.S):
+    articles, candidates, deadlines = {}, {}, {}
+    late_ids = set(issue.get('post_deadline_reference_races') or [])
+    for m in ARTICLE.finditer(source):
         attrs, rid, body = m.groups()
         match = ID.fullmatch(rid)
         header = re.search(r'<h2\b[^>]*>(.*?)</h2>', body, re.S)
@@ -80,9 +116,15 @@ def build(date, root=ROOT):
             attr = re.search(r'\bdata-' + key + r'="(\d+)"', attrs)
             if attr and int(attr[1]) != val:
                 raise ValueError('race attribute mismatch: ' + rid)
-        articles[rid] = (venue, rn, name[1], dl[1], 'data-postdeadline-reference="true"' in attrs)
-    if len(articles) != expected or set(parser.rows) - set(articles):
+        timing = re.search(r'\bdata-postdeadline-reference="([^"]+)"', attrs)
+        late = rid in late_ids or (timing is not None and timing[1] != 'false')
+        articles[rid] = (venue, rn, name[1], dl[1], late)
+        if mixed and not late and timing is not None and timing[1] == 'false':
+            candidates[rid] = m[0]
+            deadlines[rid] = deadline
+    if len(articles) != published or set(parser.rows) - set(articles):
         raise ValueError('archive coverage mismatch')
+    proofs = publication_reader(root, archive_path, candidates, deadlines) if mixed else {}
     gemi, gemi_hash = {}, None
     gp = issue.get('gemi_json')
     if gp:
@@ -93,31 +135,34 @@ def build(date, root=ROOT):
         if doc.get('date') != date or doc.get('reporter') != 'gemi' or not isinstance(doc.get('races'), dict):
             raise ValueError('wrong Gemi identity')
         gemi = doc['races']
-        if set(gemi) - set(articles):
+        if not mixed and published == expected and set(gemi) - set(articles):
             raise ValueError('unexpected Gemi race IDs')
         gemi_hash = sha(raw_gemi)
     rows = []
     for rid, (venue, rn, name, deadline, late) in articles.items():
         rec = gemi.get(rid)
         reporters, error = {}, False
-        if not late and rid in parser.rows:
+        if not late and rid in parser.rows and (not mixed or rid in proofs):
             try:
                 if rid in parser.invalid_rows or parser.seen_groups.get(rid) != set(GROUPS):
                     raise ValueError('incomplete archive categories')
                 reporters['ocha'] = reporter(categories(parser.rows[rid]))
             except ValueError:
                 error = True
-        if rec and rec.get('status') == 'published' and not rec.get('retrospective') and rec.get('frozen_before_race_closing') is not False and not str(rec.get('m0_status', '')).startswith('POST_DEADLINE') and not issue.get('gemi_publication_pending'):
+        if rec and rec.get('status') == 'published' and not rec.get('retrospective') and (rec.get('frozen_before_race_closing') is True if mixed else rec.get('frozen_before_race_closing') is not False) and not str(rec.get('m0_status', '')).startswith('POST_DEADLINE') and not issue.get('gemi_publication_pending'):
             try:
                 closing = datetime.fromisoformat(rec['closing_at'])
                 frozen = datetime.fromisoformat(rec['freeze_at'])
-                if closing != datetime.fromisoformat(deadline) or frozen.tzinfo is None or not frozen < closing:
+                if closing != datetime.fromisoformat(deadline) or frozen.tzinfo is None or not frozen < closing or (mixed and frozen.astimezone(JST).date().isoformat() != date):
                     raise ValueError('Gemi timing mismatch')
                 reporters['gemi'] = reporter(categories(rec.get('bets')))
             except (ValueError, KeyError, TypeError):
                 error = True
         row = {'race_id': rid, 'venue_code': venue, 'venue': name, 'race_no': rn,
                'deadline': deadline, 'reporters': reporters, 'comparison_error': error}
+        if mixed:
+            row['ocha_publication_evidence'] = proofs.get(rid)
+            row['ocha_exclusion_reason'] = ('postdeadline_reference' if late else 'missing_predeadline_publication_evidence') if 'ocha' not in reporters and not error else None
         common = pair(reporters['ocha'], reporters['gemi']) if not error and len(reporters)==2 else {'2':[],'3':[]}
         row.update(exacta=common['2'], trifecta=common['3'])
         rows.append(row)
@@ -132,6 +177,11 @@ def build(date, root=ROOT):
               'exacta_races':sum(bool(r['exacta']) for r in paired),'exacta_points':sum(len(r['exacta']) for r in paired),
               'trifecta_races':sum(bool(r['trifecta']) for r in paired),'trifecta_points':sum(len(r['trifecta']) for r in paired),
               'super_iron_races':sum(len(r['reporters']['ocha']['categories']['main'])==4 and r['reporters']['ocha']['categories']['main']==r['reporters']['gemi']['categories']['main'] for r in paired),'source_hashes':hashes}
+    if mixed:
+        report['ocha_publication_proven'] = len(proofs)
+        report['ocha_excluded'] = sum('ocha' not in r['reporters'] for r in rows)
+        if not paired:
+            report['status'] = 'no_eligible_pairs'
     if prior and {k:v for k,v in prior.items() if k!='snapshot_at_jst'} == payload:
         report['status']='unchanged'
         return report

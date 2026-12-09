@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   isolated:
-    if: github.event_name == 'pull_request' && github.head_ref == 'no16-date-consensus-repair-20261208' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && (github.head_ref == 'no16-date-consensus-repair-20261208' || github.head_ref == 'no16d-race-evidence-20261209') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -32,6 +32,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -44,6 +45,8 @@ jobs:
           node --check assets/date-nav.js
           node --check assets/consensus.js
           python scripts/test_no16_consensus.py
+          python scripts/test_no16d_evidence.py
+          node scripts/test_no16d_special.js
           node scripts/test_no16_reader.js
           node scripts/test_consensus_categories.js
       - name: Verify actual reader in Chromium
@@ -51,11 +54,14 @@ jobs:
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
           python scripts/test_no16_browser.py
+          python scripts/test_no16d_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: no16-derived-consensus
-          path: data/consensus/2026-12-08.json
+          path: |
+            data/consensus/2026-12-08.json
+            data/consensus/2026-12-09.json
           if-no-files-found: error
           retention-days: 7
   publish:
@@ -89,7 +95,10 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           for attempt in 1 2; do
-            python scripts/build_missing_consensus.py $dates
+            python scripts/build_missing_consensus.py $dates | tee /tmp/no16-consensus-status.jsonl
+            if grep -Eq '"status": "(unsupported_edition|no_eligible_pairs)"' /tmp/no16-consensus-status.jsonl; then
+              echo '::warning::One or more issues have no eligible comparison yet; inspect the dated status.'
+            fi
             git add -- data/consensus/
             if git diff --cached --quiet; then exit 0; fi
             git commit -m 'Publish derived newspaper agreement only'
