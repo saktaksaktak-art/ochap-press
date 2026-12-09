@@ -1,0 +1,11 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const date='2026-12-09',data=JSON.parse(fs.readFileSync('data/consensus/'+date+'.json')),issue=JSON.parse(fs.readFileSync('data/issue-index.json')).issues.find(x=>x.date===date);
+const context={window:{},async fetch(){return {ok:false};}};
+for(const f of ['consensus','hit-reporters','special-races'])vm.runInNewContext(fs.readFileSync('assets/'+f+'.js','utf8'),context);
+const {select}=context.window.OchaPSpecial;
+const picks=select(data,issue);
+const iron=data.races.filter(r=>{let a=r.reporters.ocha.categories.main,b=r.reporters.gemi.categories.main;return a.length===4&&b.length===4&&a.every(t=>b.includes(t));});
+assert.equal([...picks.values()].filter(p=>p.special_teppan.length===4).length,iron.length);
+for(const r of iron)assert.deepEqual(Array.from(picks.get(r.race_id).special_teppan).sort(),r.reporters.ocha.categories.main.slice().sort());
+assert.ok(data.races.some(r=>r.exacta.length)&&data.races.some(r=>r.trifecta.length));
+console.log('NO16D_SPECIAL actual full-four matches:',iron.length,'total without forecast marks:',picks.size);
