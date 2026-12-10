@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2026-12-10",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2026-12-10T19:28:27+09:00",
+  "checked_at_jst": "2026-12-10T19:39:52+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -5957,7 +5957,11 @@
         "refunds": []
       },
       "exacta_payout_yen": 380,
-      "refund_boats": []
+      "refund_boats": [],
+      "trifecta_popularity": 2,
+      "exacta_popularity": 2,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261210&jcd=07&rno=7",
+      "popularity_observed_at_jst": "2026-12-10T19:39:22+09:00"
     },
     {
       "venue": "蒲郡",
@@ -6130,6 +6134,183 @@
         "refunds": []
       },
       "exacta_payout_yen": 350,
+      "refund_boats": [],
+      "trifecta_popularity": 4,
+      "exacta_popularity": 2,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261210&jcd=07&rno=8",
+      "popularity_observed_at_jst": "2026-12-10T19:38:52+09:00"
+    },
+    {
+      "venue": "蒲郡",
+      "venue_code": 7,
+      "race_no": 9,
+      "order": [
+        1,
+        2,
+        3
+      ],
+      "method": "逃げ",
+      "trifecta_payout_yen": 710,
+      "official_confirmed": false,
+      "result_status": "API_REPORTED",
+      "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261210.json",
+      "source_observed_at_jst": "2026-12-10T19:38:35+09:00",
+      "api_result": {
+        "date": "2026-12-10",
+        "stadium_number": 7,
+        "race_number": 9,
+        "wind_speed_source": "1m",
+        "wind_speed": 1,
+        "wind_direction_number_source": "北西",
+        "wind_direction_number": 15,
+        "wave_height_source": "0cm",
+        "wave_height": 0,
+        "weather_number_source": "曇り",
+        "weather_number": 2,
+        "air_temperature_source": "11.0℃",
+        "air_temperature": 11,
+        "water_temperature_source": "13.0℃",
+        "water_temperature": 13,
+        "technique_number_source": "逃げ",
+        "technique_number": 1,
+        "remarks": null,
+        "racers": {
+          "1": {
+            "entry_number": 1,
+            "course_number": 1,
+            "start_timing_source": ".14",
+            "start_timing": 0.14,
+            "place_number_source": "1",
+            "place_number": 1,
+            "number_source": "4320",
+            "number": 4320,
+            "name": "峰 竜太"
+          },
+          "2": {
+            "entry_number": 2,
+            "course_number": 2,
+            "start_timing_source": ".14",
+            "start_timing": 0.14,
+            "place_number_source": "2",
+            "place_number": 2,
+            "number_source": "4719",
+            "number": 4719,
+            "name": "上條 暢嵩"
+          },
+          "3": {
+            "entry_number": 3,
+            "course_number": 3,
+            "start_timing_source": ".14",
+            "start_timing": 0.14,
+            "place_number_source": "3",
+            "place_number": 3,
+            "number_source": "4504",
+            "number": 4504,
+            "name": "前田 将太"
+          },
+          "4": {
+            "entry_number": 4,
+            "course_number": 4,
+            "start_timing_source": ".06",
+            "start_timing": 0.06,
+            "place_number_source": "5",
+            "place_number": 5,
+            "number_source": "4205",
+            "number": 4205,
+            "name": "山口 剛"
+          },
+          "5": {
+            "entry_number": 5,
+            "course_number": 5,
+            "start_timing_source": ".08",
+            "start_timing": 0.08,
+            "place_number_source": "4",
+            "place_number": 4,
+            "number_source": "3941",
+            "number": 3941,
+            "name": "池田 浩二"
+          },
+          "6": {
+            "entry_number": 6,
+            "course_number": 6,
+            "start_timing_source": ".06",
+            "start_timing": 0.06,
+            "place_number_source": "6",
+            "place_number": 6,
+            "number_source": "5275",
+            "number": 5275,
+            "name": "松田 淳平"
+          }
+        },
+        "payouts": {
+          "trifecta": [
+            {
+              "combination": "1-2-3",
+              "amount": 710,
+              "label": null
+            }
+          ],
+          "trio": [
+            {
+              "combination": "1=2=3",
+              "amount": 320,
+              "label": null
+            }
+          ],
+          "exacta": [
+            {
+              "combination": "1-2",
+              "amount": 200,
+              "label": null
+            }
+          ],
+          "quinella": [
+            {
+              "combination": "1=2",
+              "amount": 180,
+              "label": null
+            }
+          ],
+          "quinella_place": [
+            {
+              "combination": "1=2",
+              "amount": 120,
+              "label": null
+            },
+            {
+              "combination": "1=3",
+              "amount": 200,
+              "label": null
+            },
+            {
+              "combination": "2=3",
+              "amount": 360,
+              "label": null
+            }
+          ],
+          "win": [
+            {
+              "combination": "1",
+              "amount": 100,
+              "label": null
+            }
+          ],
+          "place": [
+            {
+              "combination": "1",
+              "amount": 100,
+              "label": null
+            },
+            {
+              "combination": "2",
+              "amount": 150,
+              "label": null
+            }
+          ]
+        },
+        "refunds": []
+      },
+      "exacta_payout_yen": 200,
       "refund_boats": []
     },
     {
@@ -18871,8 +19052,8 @@
       ],
       "method": "抜き",
       "trifecta_payout_yen": 5670,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261210.json",
       "source_observed_at_jst": "2026-12-10T18:48:33+09:00",
       "api_result": {
@@ -19031,7 +19212,27 @@
         "refunds": []
       },
       "exacta_payout_yen": 2620,
-      "refund_boats": []
+      "refund_boats": [],
+      "trifecta_popularity": 22,
+      "exacta_popularity": 11,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261210&jcd=19&rno=7",
+      "popularity_observed_at_jst": "2026-12-10T19:39:31+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261210&jcd=19",
+      "official_html_sha256": "48cde7448749777ddf79deedf8f936bfa0c843fa50baf9268f4855823aab167e",
+      "source_confirmed_at_jst": "2026-12-10T19:39:52+09:00",
+      "official_list_evidence": {
+        "order": [
+          3,
+          1,
+          2
+        ],
+        "method": "抜き",
+        "trifecta_payout_yen": 5670,
+        "exacta_payout_yen": 2620,
+        "refund_boats": [],
+        "race_no": 7
+      }
     },
     {
       "venue": "下関",
@@ -19044,8 +19245,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 500,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261210.json",
       "source_observed_at_jst": "2026-12-10T19:08:26+09:00",
       "api_result": {
@@ -19204,7 +19405,27 @@
         "refunds": []
       },
       "exacta_payout_yen": 260,
-      "refund_boats": []
+      "refund_boats": [],
+      "trifecta_popularity": 2,
+      "exacta_popularity": 1,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261210&jcd=19&rno=8",
+      "popularity_observed_at_jst": "2026-12-10T19:39:12+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261210&jcd=19",
+      "official_html_sha256": "48cde7448749777ddf79deedf8f936bfa0c843fa50baf9268f4855823aab167e",
+      "source_confirmed_at_jst": "2026-12-10T19:39:52+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          3,
+          2
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 500,
+        "exacta_payout_yen": 260,
+        "refund_boats": [],
+        "race_no": 8
+      }
     },
     {
       "venue": "下関",
@@ -19217,8 +19438,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 3710,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261210.json",
       "source_observed_at_jst": "2026-12-10T19:28:27+09:00",
       "api_result": {
@@ -19381,7 +19602,23 @@
       "trifecta_popularity": 12,
       "exacta_popularity": 5,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261210&jcd=19&rno=9",
-      "popularity_observed_at_jst": "2026-12-10T19:29:07+09:00"
+      "popularity_observed_at_jst": "2026-12-10T19:29:07+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261210&jcd=19",
+      "official_html_sha256": "48cde7448749777ddf79deedf8f936bfa0c843fa50baf9268f4855823aab167e",
+      "source_confirmed_at_jst": "2026-12-10T19:39:52+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          4,
+          5
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 3710,
+        "exacta_payout_yen": 1370,
+        "refund_boats": [],
+        "race_no": 9
+      }
     },
     {
       "venue": "若松",
@@ -20905,7 +21142,11 @@
         "refunds": []
       },
       "exacta_payout_yen": 1140,
-      "refund_boats": []
+      "refund_boats": [],
+      "trifecta_popularity": 13,
+      "exacta_popularity": 5,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261210&jcd=20&rno=8",
+      "popularity_observed_at_jst": "2026-12-10T19:39:03+09:00"
     },
     {
       "venue": "若松",
@@ -25690,5 +25931,5 @@
     }
   ],
   "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
-  "result_changed_at_jst": "2026-12-10T19:29:29+09:00"
+  "result_changed_at_jst": "2026-12-10T19:40:04+09:00"
 }
