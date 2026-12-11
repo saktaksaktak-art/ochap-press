@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2026-12-11",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2026-12-11T09:28:27+09:00",
+  "checked_at_jst": "2026-12-11T09:39:15+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -17,8 +17,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 650,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261211.json",
       "source_observed_at_jst": "2026-12-11T09:18:25+09:00",
       "api_result": {
@@ -177,7 +177,23 @@
         "refunds": []
       },
       "exacta_payout_yen": 180,
-      "refund_boats": []
+      "refund_boats": [],
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261211&jcd=10",
+      "official_html_sha256": "2a0e1e63f6f46c457bb5122997486850f6ea33c3b02eba6dc96d9e687b57566a",
+      "source_confirmed_at_jst": "2026-12-11T09:39:15+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          2,
+          5
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 650,
+        "exacta_payout_yen": 180,
+        "refund_boats": [],
+        "race_no": 1
+      }
     },
     {
       "venue": "芦屋",
@@ -366,7 +382,11 @@
         "exacta_payout_yen": 1340,
         "refund_boats": [],
         "race_no": 1
-      }
+      },
+      "trifecta_popularity": 8,
+      "exacta_popularity": 5,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261211&jcd=21&rno=1",
+      "popularity_observed_at_jst": "2026-12-11T09:38:45+09:00"
     },
     {
       "venue": "唐津",
@@ -379,8 +399,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 1050,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261211.json",
       "source_observed_at_jst": "2026-12-11T09:08:26+09:00",
       "api_result": {
@@ -543,7 +563,23 @@
       "trifecta_popularity": 4,
       "exacta_popularity": 2,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261211&jcd=23&rno=1",
-      "popularity_observed_at_jst": "2026-12-11T09:08:45+09:00"
+      "popularity_observed_at_jst": "2026-12-11T09:08:45+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261211&jcd=23",
+      "official_html_sha256": "9ec5ee659b8279f2c797891ff8dd71f1789ec2b9139b2681b88dadb33ae26729",
+      "source_confirmed_at_jst": "2026-12-11T09:39:05+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          5,
+          2
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 1050,
+        "exacta_payout_yen": 820,
+        "refund_boats": [],
+        "race_no": 1
+      }
     },
     {
       "venue": "唐津",
@@ -556,8 +592,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 118220,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261211.json",
       "source_observed_at_jst": "2026-12-11T09:28:27+09:00",
       "api_result": {
@@ -716,9 +752,25 @@
         "refunds": []
       },
       "exacta_payout_yen": 21480,
-      "refund_boats": []
+      "refund_boats": [],
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261211&jcd=23",
+      "official_html_sha256": "9ec5ee659b8279f2c797891ff8dd71f1789ec2b9139b2681b88dadb33ae26729",
+      "source_confirmed_at_jst": "2026-12-11T09:39:05+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          6,
+          5
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 118220,
+        "exacta_payout_yen": 21480,
+        "refund_boats": [],
+        "race_no": 2
+      }
     }
   ],
   "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
-  "result_changed_at_jst": "2026-12-11T09:28:56+09:00"
+  "result_changed_at_jst": "2026-12-11T09:39:16+09:00"
 }
