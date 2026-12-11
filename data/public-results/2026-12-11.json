@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2026-12-11",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2026-12-11T20:39:33+09:00",
+  "checked_at_jst": "2026-12-11T20:49:09+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -22474,7 +22474,11 @@
         "exacta_payout_yen": 2380,
         "refund_boats": [],
         "race_no": 11
-      }
+      },
+      "trifecta_popularity": 10,
+      "exacta_popularity": 8,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261211&jcd=19&rno=11",
+      "popularity_observed_at_jst": "2026-12-11T20:48:50+09:00"
     },
     {
       "venue": "若松",
@@ -24401,8 +24405,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 760,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261211.json",
       "source_observed_at_jst": "2026-12-11T20:28:32+09:00",
       "api_result": {
@@ -24565,7 +24569,23 @@
       "trifecta_popularity": 1,
       "exacta_popularity": 1,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261211&jcd=20&rno=11",
-      "popularity_observed_at_jst": "2026-12-11T20:39:04+09:00"
+      "popularity_observed_at_jst": "2026-12-11T20:39:04+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261211&jcd=20",
+      "official_html_sha256": "66a17bf7d2ad573b9432d66ced2e04fb57c3fd3f682dc882c7a1240197d742a6",
+      "source_confirmed_at_jst": "2026-12-11T20:49:09+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          3,
+          5
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 760,
+        "exacta_payout_yen": 280,
+        "refund_boats": [],
+        "race_no": 11
+      }
     },
     {
       "venue": "芦屋",
@@ -29201,5 +29221,5 @@
     }
   ],
   "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
-  "result_changed_at_jst": "2026-12-11T20:39:44+09:00"
+  "result_changed_at_jst": "2026-12-11T20:49:21+09:00"
 }
