@@ -44,8 +44,9 @@
     window.gtag = function(){ window.dataLayer.push(arguments); };
     window.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
     window.gtag('js',new Date());
-    window.gtag('config',ID,{...page,send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
-    window.gtag('event','page_view',{...page,send_to:ID});
+    window.gtag('set', page);
+    // Use the standard GA4 page view only; never also send a manual page_view.
+    window.gtag('config',ID,{...page,send_page_view:true,allow_google_signals:false,allow_ad_personalization_signals:false});
     const tag = document.createElement('script');
     tag.async = true;
     tag.referrerPolicy = 'no-referrer';
