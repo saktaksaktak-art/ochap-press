@@ -118,14 +118,14 @@
           new Date(publishedAt+9*60*60*1000).toISOString().slice(0,10) === date;
         // This hash covers the exact published JSON bytes, not the compressed
         // transport, shared input, or independent frozen original.
-        let verifiedPublicSha;
+        let verifiedPublicSha, observedPublicSha;
         const publicSha=issue.gemi_public_sha256,subtle=globalThis.crypto?.subtle;
-        if (issue.gemi_original_sha256 == null && receiptVerified && subtle &&
-            typeof publicSha === 'string' && /^[a-f0-9]{64}$/.test(publicSha)) {
+        if (subtle) {
           try {
             const digest=await subtle.digest('SHA-256',jsonBytes);
             const actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
-            if (actual===publicSha) verifiedPublicSha=actual;
+            observedPublicSha=actual;
+            if (issue.gemi_original_sha256 == null && receiptVerified && actual===publicSha) verifiedPublicSha=actual;
           } catch (_) { /* No verified public payload for the reference scorecard. */ }
         }
         for (const [id,rec] of Object.entries(doc.races)) {
@@ -136,7 +136,8 @@
             const mark=String(rec.marks?.main??'');
             if(/^[1-6]$/.test(mark))bets.published_main_mark=mark;
             if(typeof rec.predicted_method==='string')bets.predicted_method=rec.predicted_method;
-            const gemiTiming={closing_at:rec.closing_at,freeze_at:rec.freeze_at};
+            const gemiTiming={closing_at:rec.closing_at,freeze_at:rec.freeze_at,
+              frozen_before_race_closing:rec.frozen_before_race_closing===true,observed_public_sha256:observedPublicSha};
             if (verifiedPublicSha) gemiTiming.verified_public_sha256=verifiedPublicSha;
             Object.assign(forecasts[id] ||= {},{gemi:bets,gemiTiming});
           }
