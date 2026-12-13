@@ -17,6 +17,10 @@ on:
       - 'data/consensus/**'
       - 'data/issue-index.json'
       - 'scripts/build_missing_consensus.py'
+      - 'scripts/test_no16d_recurrence.js'
+      - 'assets/special-races.js'
+      - 'assets/hit-reporters.js'
+      - 'assets/live-results.js'
       - '.github/workflows/no16_consensus.yml'
 permissions:
   contents: read
@@ -93,6 +97,33 @@ jobs:
             dates="$(printf '%s\n%s\n' "$dates" 2026-12-08)"
           fi
           dates="$(printf '%s\n%s\n' "$dates" "$(TZ=Asia/Tokyo date +%F)" | sort -u | grep .)"
+          if git diff --name-only "$BEFORE" "$AFTER" | grep -E '^(assets/(special-races|hit-reporters|live-results)\.js|scripts/test_no16d_recurrence\.js|\.github/workflows/no16_consensus\.yml)
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2; do
+            python scripts/build_missing_consensus.py $dates | tee /tmp/no16-consensus-status.jsonl
+            if grep -Eq '"status": "(unsupported_edition|no_eligible_pairs)"' /tmp/no16-consensus-status.jsonl; then
+              echo '::warning::One or more issues have no eligible comparison yet; inspect the dated status.'
+            fi
+            git add -- data/consensus/
+            if git diff --cached --quiet; then exit 0; fi
+            if git diff --name-only "$BEFORE" "$AFTER" -- data/consensus | grep . >/dev/null; then
+              echo '::warning::External derived consensus write detected; rebuilding verified public comparison.'
+            fi
+            git commit -m 'Publish derived newspaper agreement only'
+            if git push origin HEAD:main; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+              exit 0
+            fi
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          exit 1
+ >/dev/null; then
+            node --check assets/special-races.js
+            node --check assets/hit-reporters.js
+            node --check assets/live-results.js
+            node scripts/test_no16d_recurrence.js
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           for attempt in 1 2; do
