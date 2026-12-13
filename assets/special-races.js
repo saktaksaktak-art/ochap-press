@@ -225,6 +225,16 @@
     },90000);
   }
 
+  // Incomplete comparisons must never masquerade as a confirmed zero.
+  function incompleteComparison(source,issue,published){
+    const expected=issue?.official_target_races||issue?.races||source.coverage?.expected_races;
+    const coverage=source.coverage;
+    return (Number.isInteger(expected)&&source.races.length!==expected)||
+      (coverage&&(coverage.expected_races!==source.races.length||
+        coverage.paired_races!==coverage.expected_races||
+        coverage.missing_races>0||coverage.waiting_races>0||coverage.error_races>0))||
+      (published&&source.races.some(r=>['waiting','uncompiled','error'].includes(window.OchaPConsensus.comparisonStatus(r,3))));
+  }
   function load(date,issue,forecasts){
     startResultHeaders(date,forecasts);
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||issue?.date!==date||!window.OchaPConsensus?.eligibleRaces)
@@ -243,6 +253,7 @@
       const source=data?.schema_version==='ochap.public.consensus.v1'&&data.date===date&&data.edition==='M0'&&Array.isArray(data.races)
         ?data:fromPublishedForecasts(date,issue,forecasts);
       const picks=source?select(source,issue,forecasts):null;
+      if(picks)picks.incomplete=!!incompleteComparison(source,issue,source===data);
       if(headerState?.date===date){headerState.picks=picks;refreshResultHeaders();}
       return picks;
     });
@@ -280,9 +291,10 @@
   function mount(root,picks,onJump){
     root.replaceChildren(element('h2','特選レース'));
     if(!picks?.size){
-      root.append(element('p',picks?'この号に該当する特選レースはありません。':'この号の一致予想を取得できませんでした。'));
+      root.append(element('p',picks?.incomplete?'一致予想が未集計または一部不足しています。特選レースは確認中です。':picks?'この号に該当する特選レースはありません。':'この号の一致予想を取得できませんでした。'));
       return;
     }
+    if(picks.incomplete)root.append(element('p','一致予想の一部が未集計です。表示は確認済み分のみです。','public-note'));
     const sorted=[...picks.values()].sort((a,b)=>Date.parse(a.deadline)-Date.parse(b.deadline)||
       a.venue_code-b.venue_code||a.race_no-b.race_no);
     const isToday=jstDay(new Date())===jstDay(new Date(sorted[0].deadline));
