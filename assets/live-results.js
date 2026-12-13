@@ -100,7 +100,7 @@
     }
     function specialSummary(scoped){
       if(!specials)return '';
-      if(!specials.size)return '<section id="lr-special" class="lr-section"><h3>特選レース</h3><p class="lr-empty">この号に該当する特選レースはありません。</p></section>';
+      if(!specials.size)return '<section id="lr-special" class="lr-section"><h3>特選レース</h3><p class="lr-empty">'+(specials.incomplete?'一致予想が未集計または一部不足しています。特選レースは確認中です。':'この号に該当する特選レースはありません。')+'</p></section>';
       const cards=['special_teppan','special_myoumi','main_x_reverse','reverse_x_main'].map(group=>{
         const s=feature.score(scoped,specials,group);
         const settled=s.financeN>0&&s.missingPayout===0;
@@ -114,6 +114,8 @@
           (s.refundUnknown?'<p class="lr-caption">返還未確認 '+s.refundUnknown+'R</p>':'')+'</article>';
       }).join('');
       return '<section id="lr-special" class="lr-section"><h3>特選レース</h3><p class="lr-caption">3連単・各点100円。点数・投資額は結果取得分。公式確認前は速報値です。</p>'+
+        ([...specials.values()].some(p=>p.reference_only)?'<p class="lr-caption">新聞掲載予想の参考成績（正式BCとは別集計）。締切前証跡の確認済み分のみ対象。</p>':'')+
+        (specials.incomplete?'<p class="lr-caption">一致予想の一部が未集計です。</p>':'')+
         '<div class="lr-special-grid">'+cards+'</div></section>';
     }
     function compactTable(rs){
