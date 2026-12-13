@@ -26,6 +26,21 @@
   };
   const cache = new Map();
 
+  // Public newspaper evidence is distinct from formal BC eligibility.
+  function readerTimingVerified(data,r,forecast){
+    const proof=r.ocha_publication_evidence,t=forecast?.gemiTiming;
+    const deadline=Date.parse(r.deadline),frozen=Date.parse(t?.freeze_at);
+    const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&
+      JSON.stringify([...new Set(a)].sort())===JSON.stringify([...new Set(b)].sort());
+    const time=v=>typeof v==='string'&&/(Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
+    return data.builder==='ochap.press.consensus.missing.v1'&&data.reference_only===true&&data.formal_pair_verified===false&&
+      r.comparison_error!==true&&!r.ocha_exclusion_reason&&
+      /^[a-f0-9]{40}$/.test(proof?.commit||'')&&time(proof?.published_at)&&Date.parse(proof.published_at)<deadline&&
+      t?.frozen_before_race_closing===true&&time(t.freeze_at)&&time(t.closing_at)&&frozen<deadline&&Date.parse(t.closing_at)===deadline&&
+      new Date(frozen+9*3600000).toISOString().slice(0,10)===data.date&&
+      /^[a-f0-9]{64}$/.test(t.observed_public_sha256||'')&&t.observed_public_sha256===data.public_source_hashes?.gemi_public_json_sha256&&
+      ['ocha','gemi'].every(a=>['main','reverse','navi'].every(k=>same(r.reporters?.[a]?.categories?.[k],forecast?.[a]?.[k])));
+  }
   function select(data,issue,forecasts={}){
     if(data?.schema_version!=='ochap.public.consensus.v1'||data.edition!=='M0'||data.date!==issue?.date||
       !Array.isArray(data.races))return new Map();
@@ -54,7 +69,7 @@
       const myoumi=[...new Set([...crossForward,...crossReverse])];
       if(!teppan.length&&!myoumi.length)continue;
       picks.set(race_id,{
-        race_id,venue_code,race_no,venue:race.venue,reference_only:reference||race.input_versions_differ===true,reference_timing_unverified:!eligible(race),deadline,closing_time:closedAt.format(new Date(deadline)),
+        race_id,venue_code,race_no,venue:race.venue,reference_only:reference||race.input_versions_differ===true,reference_timing_unverified:!eligible(race),reader_timing_verified:readerTimingVerified(data,race,forecast),deadline,closing_time:closedAt.format(new Date(deadline)),
         ochaMark:validBoat(ochaMark)?String(ochaMark):null,gemiMark:validBoat(gemiMark)?String(gemiMark):null,
         ochaMethod:race.ocha_method||forecast?.ocha?.predicted_method,
         gemiMethod:race.gemi_method||forecast?.gemi?.predicted_method,
@@ -260,7 +275,10 @@
   }
 
   function score(rows,picks,group){
-    const eligible=rows.filter(row=>!picks.get(key(row))?.reference_timing_unverified&&picks.get(key(row))?.[group].length);
+    const eligible=rows.filter(row=>{
+      const p=picks.get(key(row));
+      return p?.[group].length&&(!p.reference_timing_unverified||p.reader_timing_verified===true);
+    });
     const forecasts=Object.fromEntries(eligible.map(row=>[key(row),{special:{main:picks.get(key(row))[group]}}]));
     const result=window.OchaPHitReporters.score(eligible,forecasts,'special','main','three');
     return {...result,target:eligible.length,
