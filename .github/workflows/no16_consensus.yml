@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   isolated:
-    if: github.event_name == 'pull_request' && (github.head_ref == 'no16-date-consensus-repair-20261208' || github.head_ref == 'no16d-race-evidence-20261209') && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && (github.head_ref == 'no16-date-consensus-repair-20261208' || github.head_ref == 'no16d-race-evidence-20261209' || github.head_ref == 'fix/no16d-same-day-predeadline-20261215') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -51,6 +51,7 @@ jobs:
           node --check assets/consensus.js
           python scripts/test_no16_consensus.py
           python scripts/test_no16d_evidence.py
+          python scripts/test_no16d_same_day.py
           node scripts/test_no16d_special.js
           node scripts/test_no16_reader.js
           node scripts/test_consensus_categories.js

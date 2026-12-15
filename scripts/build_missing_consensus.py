@@ -35,6 +35,7 @@ def pair(ocha, gemi):
 ARTICLE = re.compile(r'<article\b([^>]*\bid="(v\d+-r\d+)"[^>]*)>(.*?)</article>', re.S)
 NORMAL = 'normal_m0'
 MIXED = 'ocha_forecast_with_separate_postdeadline_reference'
+SAME_DAY = 'ocha_morning_and_same_day_predeadline_forecasts'
 
 def published_before(root, archive_path, current, deadlines):
     """Match exact article bytes in committed dated public archives before each deadline.
@@ -54,8 +55,16 @@ def published_before(root, archive_path, current, deadlines):
             continue
         raw = subprocess.run(['git', '-C', str(root), 'show', commit + ':' + archive_path],
                              capture_output=True, check=True).stdout
-        prior = gzip.decompress(base64.b64decode(raw)) if archive_path.endswith('.gz.b64.txt') else raw
-        for m in ARTICLE.finditer(prior.decode('utf-8')):
+        # An invalid historical blob cannot establish publication. Do not
+        # repair or reinterpret its bytes; continue looking for exact matches
+        # in other independently timestamped, valid history.
+        try:
+            prior = gzip.decompress(base64.b64decode(raw)) if archive_path.endswith('.gz.b64.txt') else raw
+            historical_html = prior.decode('utf-8')
+        except (ValueError, OSError, EOFError, UnicodeError) as exc:
+            print(f"::warning::Invalid historical archive ignored: {archive_path} {commit} ({type(exc).__name__})")
+            continue
+        for m in ARTICLE.finditer(historical_html):
             rid = m[2]
             if rid in eligible and m[0] == current[rid]:
                 proofs[rid] = {'commit': commit, 'published_at': stamp}
@@ -79,9 +88,10 @@ def build(date, root=ROOT, publication_reader=published_before):
         raise ValueError('duplicate issue date')
     issue = issues[0]
     edition = issue.get('edition_status')
-    if edition not in (NORMAL, MIXED):
+    if edition not in (NORMAL, MIXED, SAME_DAY):
         return {'status': 'unsupported_edition', 'date': date, 'edition_status': edition}
-    mixed = edition == MIXED
+    # Both mixed and same-day supplements require per-race publication proof.
+    mixed = edition in (MIXED, SAME_DAY)
     expected = issue.get('official_target_races') or issue.get('races')
     if not isinstance(expected, int) or not 1 <= expected <= 288:
         raise ValueError('missing race count')
