@@ -52,7 +52,7 @@ function dataTables(d,r){
  const keys=['starts','firstRate','secondRate','thirdRate','averageST','averageSTRank'];
  const ranks=keys.map(k=>ranked(d.boats,b=>b.course?.starts>0&&(k!=='averageST'||b.course[k]>0)?b.course[k]:null,k==='averageST'||k==='averageSTRank'));
  const course=d.boats.map(b=>`<tr><td>${badge(b.boat)} / ${b.boat}C</td>${keys.map((k,i)=>{const rank=i? ranks[i](b):null;return `<td class="${rank===1?'rank1':rank===2?'rank2':''}">${fmt(k==='averageST'&&!(b.course?.[k]>0)?null:b.course?.[k])}${rank===1||rank===2?`<small>${rank}位</small>`:''}</td>`;}).join('')}</tr>`).join('');
- const gradeOnly=courseScope(d)==='sg_g1',months=displayMonths(d);
+ const gradeOnly=courseScope(d,issueDate)==='sg_g1',months=displayMonths(d,issueDate);
  const mainCourse=renderCourseMethodSections(d,issueDate,courseBenchmark,badge,richCourseTable(d),
    gradeOnly?gradeTable(d,months):'',gradeOnly?legacyGradeReferenceTable(d):'');
  const st=d.boats.map(b=>`<tr><td>${badge(b.boat)}</td><td>${fmt(b.st_metrics.st_stability_pct)}</td><td>${fmt(b.st_metrics.st_breakout_pct)}</td><td>${fmt(b.st_metrics.st_late_pct)}</td></tr>`).join('');
@@ -77,10 +77,10 @@ function legacyGradeReferenceTable(d){
 function gradeTable(d,months){
  const fields=[['母数','starts'],['1着%','first_rate_pct'],['2着%','second_rate_pct_estimated'],
   ['3着%','third_rate_pct_estimated'],['2連対%','top2_rate_pct'],['3連対%','top3_rate_pct'],['C平均ST','average_st'],['ST順位','average_st_rank']];
- const data=d.boats.map(b=>({b,c:gradeCourse(b,months,'expected_course_stats')}));
+ const data=d.boats.map(b=>({b,c:gradeCourse(b,months,'expected_course_stats',issueDate)}));
  const get=(c,key)=>c?.starts>0&&num(c[key])!==null&&(key!=='average_st'&&key!=='average_st_rank'||c[key]>0)?c[key]:null;
  const ranks=fields.map(([_,k],i)=>ranked(data,x=>get(x.c,k),i>=6));
- return '<h3>SG/G1コース成績</h3><div class="table-scroll"><table class="rich-course"><thead><tr><th>艇/C・選手</th>'+
+ return (issueDate>='2026-12-16'?'<h3>グレードレース（SG・PG1・G1／直近1年）コース成績</h3>':'<h3>SG/G1コース成績</h3>')+'<div class="table-scroll"><table class="rich-course"><thead><tr><th>艇/C・選手</th>'+
   fields.map(([h])=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>{
    return '<tr><td>'+badge(x.b.boat)+' / '+x.b.boat+'C<small>'+e(x.b.name)+'</small></td>'+
     fields.map(([_,k],i)=>{const v=i?get(x.c,k):x.c?.starts,r=i?ranks[i](x):null;
