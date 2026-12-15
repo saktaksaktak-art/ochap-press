@@ -96,7 +96,8 @@ function mount(payload) {
     // Keep the two original legacy benchmark editions' existing behavior.
     // For newer frozen tables never replace player-specific data, even for SG/G1.
     if(day>'2026-11-17' && methods.classList.contains('ochap-method-table')){
-      mountModern(methods,payload);continue;
+      for(const method of tables.filter(t=>t.classList.contains('ochap-method-table')))mountModern(method,payload);
+      continue;
     }
     const fromArchive=methods.classList.contains('ochap-method-table')?null:oldData(methods);
     const gradeHead=[...section.querySelectorAll('h3')].find(h=>clean(h)==='SG/G1コース成績');
