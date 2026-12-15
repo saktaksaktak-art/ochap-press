@@ -161,8 +161,8 @@ export function nationalMethod(b, issueDate) {
   return row;
 }
 
-export function renderReaderMethods(race, issueDate, baseline, badge, months=displayMonths(race)) {
-  const scope = courseScope(race);
+export function renderReaderMethods(race, issueDate, baseline, badge, months=displayMonths(race), scope=courseScope(race)) {
+  if (!['all','sg_g1'].includes(scope) || (scope==='all' && months!==6) || ![6,12].includes(months)) throw new Error('Invalid course method scope/period');
   const rows = race.boats.map(b => ({
     course:Number(b.boat), b,
     method: scope==='sg_g1' ? gradeCourse(b,months,'expected_method_stats') : nationalMethod(b,issueDate)
@@ -202,6 +202,15 @@ export function renderReaderMethods(race, issueDate, baseline, badge, months=dis
     (grouping?'｜全国平均は公式結果の着順確定艇で集計':'')+'</p>'+
     (ref?'<p class="small">2C逃しの全国参考値は選手別の成績ではありません。1・2コースとも着順が確定した'+
       formatCount(ref.eligible_races)+'レースのうち、1コースが逃げで勝った割合です。</p>':'')+'</div>';
+}
+
+// Render independent scopes; neither table may substitute for or erase the other.
+export function renderCourseMethodSections(race, issueDate, baseline, badge, nationalTable, gradeTable='', legacyGradeTable='') {
+  const national='<h3>全国全レースコース成績（直近6か月）</h3>'+nationalTable+
+    renderReaderMethods(race,issueDate,baseline,badge,6,'all');
+  if(courseScope(race)!=='sg_g1')return national;
+  return national+gradeTable+
+    renderReaderMethods(race,issueDate,baseline,badge,displayMonths(race),'sg_g1')+legacyGradeTable;
 }
 
 /** Modern archived tables: build only a matching national comparison, never
