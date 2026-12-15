@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {courseScope,displayMonths,gradeCourse,renderReaderMethods,baselineOnly,readBaseline,nationalMethod} from '../scripts/reader_methods.mjs';
+import {courseScope,displayMonths,gradeCourse,renderReaderMethods,baselineOnly,readBaseline,nationalMethod,renderCourseMethodSections} from '../scripts/reader_methods.mjs';
 
 const day='2026-11-17';
 const badge=n=>'<b>'+n+'</b>';
@@ -191,4 +191,35 @@ test('K06 explicit missing scoped source stays missing; legacy pre-contract path
   const b=k06boat();b.method=k06source(b).kimarite_by_course[0];delete k06source(b).kimarite;
   assert.equal(nationalMethod(b,k06day),null);
   assert.equal(nationalMethod(boats[0],day),boats[0].method);
+});
+
+test('approved dual scopes: SG/G1 renders national and grade tables independently, including missing grades',()=>{
+  const national='<table id="national-course"></table>', grade='<h3>SG/G1コース成績</h3><table id="grade-course"></table>';
+  const b=boats.map(x=>({...x,course_stats_by_scope:undefined}));
+  const race={grade:'SG',boats:b};
+  const all=baseline('all'), sg=baseline('sg_g1');
+  const both={...all,groups:{...all.groups,...sg.groups}};
+  const html=renderCourseMethodSections(race,day,both,badge,national,grade);
+  assert.equal((html.match(/class="ochap-method-section"/g)||[]).length,2);
+  const split=html.split('<h3>SG/G1コース成績</h3>');
+  assert.equal(split.length,2);
+  assert.match(split[0],/id="national-course"/);
+  assert.match(split[0],/52%/);
+  assert.match(split[0],/全国・全レース区分・直近6か月/);
+  assert.match(split[1],/id="grade-course"/);
+  assert.match(split[1],/全国SG・G1のみ・直近6か月/);
+  assert.doesNotMatch(split[1].split('</tbody>')[0],/52%|53%/);
+  assert.match(split[1].split('</tbody>')[0],/未取得/);
+  for(const g of ['IPPAN','G2','G3','PG1']){
+    const ordinary=renderCourseMethodSections({...race,grade:g},day,both,badge,national,grade);
+    assert.equal((ordinary.match(/class="ochap-method-section"/g)||[]).length,1);
+    assert.doesNotMatch(ordinary,/id="grade-course"|全国SG・G1のみ/);
+  }
+});
+test('approved dual scopes keep national at 6 months with verified 12-month grade data',()=>{
+  const b=boats.map(x=>({...x,course_stats_by_scope:{sg_g1_course:verified(x.boat,12)}}));
+  const html=renderCourseMethodSections({grade:'G1',boats:b},day,null,badge,'national','GRADE');
+  assert.match(html,/全国・全レース区分・直近6か月/);
+  assert.match(html,/全国SG・G1のみ・直近1年/);
+  assert.equal((html.match(/class="ochap-method-section"/g)||[]).length,2);
 });

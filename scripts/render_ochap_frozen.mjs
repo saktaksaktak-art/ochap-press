@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
-import {courseScope,displayMonths,gradeCourse,renderReaderMethods} from './reader_methods.mjs';
+import {courseScope,displayMonths,gradeCourse,renderCourseMethodSections} from './reader_methods.mjs';
 const root=new URL('../',import.meta.url).pathname,work=new URL('../../',import.meta.url).pathname;
 const predictionPath=process.env.OCHAP_PREDICTION_JSON||work+'forecast1106/OchaP_predictions_20261106_M0_v1.json';
 const inputPath=process.env.OCHAP_INPUT_JSON||work+'forecast1106/OCHAP_SHARED_INPUT_20261106_M0_v1.json';
@@ -53,11 +53,11 @@ function dataTables(d,r){
  const ranks=keys.map(k=>ranked(d.boats,b=>b.course?.starts>0&&(k!=='averageST'||b.course[k]>0)?b.course[k]:null,k==='averageST'||k==='averageSTRank'));
  const course=d.boats.map(b=>`<tr><td>${badge(b.boat)} / ${b.boat}C</td>${keys.map((k,i)=>{const rank=i? ranks[i](b):null;return `<td class="${rank===1?'rank1':rank===2?'rank2':''}">${fmt(k==='averageST'&&!(b.course?.[k]>0)?null:b.course?.[k])}${rank===1||rank===2?`<small>${rank}位</small>`:''}</td>`;}).join('')}</tr>`).join('');
  const gradeOnly=courseScope(d)==='sg_g1',months=displayMonths(d);
- const mainCourse=gradeOnly?gradeTable(d,months)+legacyGradeReferenceTable(d):richCourseTable(d);
- const meth=renderReaderMethods(d,issueDate,courseBenchmark,badge,months);
+ const mainCourse=renderCourseMethodSections(d,issueDate,courseBenchmark,badge,richCourseTable(d),
+   gradeOnly?gradeTable(d,months):'',gradeOnly?legacyGradeReferenceTable(d):'');
  const st=d.boats.map(b=>`<tr><td>${badge(b.boat)}</td><td>${fmt(b.st_metrics.st_stability_pct)}</td><td>${fmt(b.st_metrics.st_breakout_pct)}</td><td>${fmt(b.st_metrics.st_late_pct)}</td></tr>`).join('');
 
- return `<details><summary>01 出走表</summary>${table(['艇','選手・印','平均ST','全国勝率','機番・2連/3連'],rows)}</details><details><summary>02 🍵Pコースデータ・決まり手</summary>${mainCourse}${meth}</details><details open><summary>03 ST詳細・スリット隊形</summary>${table(['艇','ST安定%','抜出%','出遅%'],st)}${diagrams?slit(r,d):''}</details>`;
+ return `<details><summary>01 出走表</summary>${table(['艇','選手・印','平均ST','全国勝率','機番・2連/3連'],rows)}</details><details><summary>02 🍵Pコースデータ・決まり手</summary>${mainCourse}</details><details open><summary>03 ST詳細・スリット隊形</summary>${table(['艇','ST安定%','抜出%','出遅%'],st)}${diagrams?slit(r,d):''}</details>`;
 }
 const benchmarkPath=root+'data/course-national/'+issueDate+'.json';
 let courseBenchmark=null;

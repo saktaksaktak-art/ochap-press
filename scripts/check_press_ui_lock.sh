@@ -13,11 +13,11 @@ check() {
   fi
 }
 check "index.html" "e68826e321a8baba9b1e3630051c0e9906e4587a" # R04-B2 authorized isolated candidate only
-check "scripts/render_ochap_frozen.mjs" "3535236ac7dc765a1b685c4bb15a30b08ae9c2ef" # 2026-12-04 owner-approved legacy grade reference table
-check "scripts/reader_methods.mjs" "ef74fd18c93fe42b9c52118e75ef49e31696d9f0" # No.11-K06 isolated authorized verified method projection
+check "scripts/render_ochap_frozen.mjs" "d41d13ae6b5107c8d31b38a562a38dcf5d95bf21" # 2026-12-04 owner-approved legacy grade reference table
+check "scripts/reader_methods.mjs" "bb1e255fb3675c76893f1a99fff63ac2f7872475" # No.11-K06 isolated authorized verified method projection
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
 check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
-check "assets/reader-course-baseline.mjs" "cf0d543c899c4f590d32157d00f668ce251df5e6" # No.11-K05 isolated authorized baseline repair
+check "assets/reader-course-baseline.mjs" "ec6b8434b7fd05c2dc95ff34ade2428b2268e4e6" # No.11-K05 isolated authorized baseline repair
 check "assets/reader-course-copy.js" "a65e3be0fdf82cde47af861b9f1bc7c34031e77d"
 check "assets/reader-st-supplement.js" "9fd29622bf86c6d641db15b11806bd55e21fa7fc"
 check "assets/reader-method-supplement.mjs" "ce2d0114e216e3410f51e910a39ac41053e7a515"
