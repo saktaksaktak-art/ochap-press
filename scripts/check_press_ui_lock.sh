@@ -13,8 +13,8 @@ check() {
   fi
 }
 check "index.html" "a69a9d0e95959e113a30bf6bf6413f9ae83f77ca" # R04-B2 authorized isolated candidate only
-check "scripts/render_ochap_frozen.mjs" "d41d13ae6b5107c8d31b38a562a38dcf5d95bf21" # 2026-12-04 owner-approved legacy grade reference table
-check "scripts/reader_methods.mjs" "bb1e255fb3675c76893f1a99fff63ac2f7872475" # No.11-K06 isolated authorized verified method projection
+check "scripts/render_ochap_frozen.mjs" "7d8a093bb2885650f090b6235c7bc5234d1ca75a" # 2026-12-15 director-approved grade scope/12-month data display only; new issues from Dec 16
+check "scripts/reader_methods.mjs" "2398156ece5cc2f9b32571b8fd6d2b5b0b1da164" # 2026-12-15 director-approved provider grade contract; historical scopes preserved
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
 check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
 check "assets/reader-course-baseline.mjs" "ec6b8434b7fd05c2dc95ff34ade2428b2268e4e6" # No.11-K05 isolated authorized baseline repair
