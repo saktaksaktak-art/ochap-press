@@ -35,6 +35,7 @@ def pair(ocha, gemi):
 ARTICLE = re.compile(r'<article\b([^>]*\bid="(v\d+-r\d+)"[^>]*)>(.*?)</article>', re.S)
 NORMAL = 'normal_m0'
 MIXED = 'ocha_forecast_with_separate_postdeadline_reference'
+SAME_DAY = 'ocha_morning_and_same_day_predeadline_forecasts'
 
 def published_before(root, archive_path, current, deadlines):
     """Match exact article bytes in committed dated public archives before each deadline.
@@ -79,9 +80,10 @@ def build(date, root=ROOT, publication_reader=published_before):
         raise ValueError('duplicate issue date')
     issue = issues[0]
     edition = issue.get('edition_status')
-    if edition not in (NORMAL, MIXED):
+    if edition not in (NORMAL, MIXED, SAME_DAY):
         return {'status': 'unsupported_edition', 'date': date, 'edition_status': edition}
-    mixed = edition == MIXED
+    # Both mixed and same-day supplements require per-race publication proof.
+    mixed = edition in (MIXED, SAME_DAY)
     expected = issue.get('official_target_races') or issue.get('races')
     if not isinstance(expected, int) or not 1 <= expected <= 288:
         raise ValueError('missing race count')
