@@ -12,7 +12,7 @@ check() {
     return 1
   fi
 }
-check "index.html" "e68826e321a8baba9b1e3630051c0e9906e4587a" # R04-B2 authorized isolated candidate only
+check "index.html" "a69a9d0e95959e113a30bf6bf6413f9ae83f77ca" # R04-B2 authorized isolated candidate only
 check "scripts/render_ochap_frozen.mjs" "d41d13ae6b5107c8d31b38a562a38dcf5d95bf21" # 2026-12-04 owner-approved legacy grade reference table
 check "scripts/reader_methods.mjs" "bb1e255fb3675c76893f1a99fff63ac2f7872475" # No.11-K06 isolated authorized verified method projection
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
@@ -23,6 +23,8 @@ check "assets/reader-st-supplement.js" "9fd29622bf86c6d641db15b11806bd55e21fa7fc
 check "assets/reader-method-supplement.mjs" "ce2d0114e216e3410f51e910a39ac41053e7a515"
 check "assets/reader-method-supplement-boot.mjs" "70e38b631d50628c59e4036bd779e4848225a079"
 check "data/method-supplements/2026-12-07.json" "7ce4e13e4b96e4ad1ab3faae15b10be02d43d162"
+check "assets/reader-course-recovery-20261215.mjs" "ce3ebfe8c229859383639b27feef0b8bcf05b71e"
+check "data/course-recovery/2026-12-15.json.gz.b64.txt" "e0aea007c874fe69204061f3fcce65b430653852"
 if grep -Eq 'OchaPReaderPresentation\.(cleanMarkup|install)|readerPresentation\.cleanMarkup' index.html scripts/render_ochap_frozen.mjs; then
   echo "::error::Unapproved HTML filtering is active"
   exit 1

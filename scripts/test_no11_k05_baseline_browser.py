@@ -71,3 +71,29 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
             page.close()
         browser.close()
 print("K05 modern footer-only browser checks PASS")
+
+
+# Actual archived Dec15 issue; only Ocha's view may receive the recovery.
+with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(ROOT))) as server:
+    Thread(target=server.serve_forever,daemon=True).start()
+    with sync_playwright() as p:
+        browser=p.chromium.launch(channel="chrome",args=["--no-sandbox"])
+        page=browser.new_page(viewport={"width":390,"height":844})
+        page.goto(f"http://127.0.0.1:{server.server_port}/?date=2026-12-15",wait_until="domcontentloaded")
+        recovery=".ochap-course-recovery-20261215"
+        expect(page.locator(recovery)).to_have_count(12,timeout=30000)
+        race=page.locator("#v24-r11")
+        expect(race.locator(recovery+" table")).to_have_count(3)
+        expect(race.locator(recovery+" table").nth(0).locator("tbody tr").nth(3).locator("td").nth(1)).to_have_text("未取得")
+        expect(race.locator(recovery+" table").nth(2).locator("tbody tr").nth(3).locator("td").nth(1)).to_have_text("29")
+        expect(race.locator(recovery)).to_contain_text("集計期間／級区分境界未確定")
+        expect(page.locator('article[data-venue]:not([data-venue="24"]) '+recovery)).to_have_count(0)
+        page.locator("#venue").select_option("24")
+        page.locator("#race").select_option("11")
+        expect(race).to_be_visible()
+        race.locator(":scope > .ochap-report-tabs button",has_text="Gemi兄").click()
+        expect(race.locator(recovery)).to_have_count(0)
+        race.locator(":scope > .ochap-report-tabs button",has_text="お茶P").click()
+        expect(race.locator(recovery)).to_have_count(1)
+        browser.close()
+print("Dec15 actual archive display-only recovery browser checks PASS")

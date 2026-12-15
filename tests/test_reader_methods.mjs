@@ -223,3 +223,27 @@ test('approved dual scopes keep national at 6 months with verified 12-month grad
   assert.match(html,/全国SG・G1のみ・直近1年/);
   assert.equal((html.match(/class="ochap-method-section"/g)||[]).length,2);
 });
+
+
+test('Dec15 recovery exact archived bytes, saved projection, missing cells and attribution',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {authenticate,raceMatches,binding}=await import('../assets/reader-course-recovery-20261215.mjs');
+  const root=new URL('../',import.meta.url);
+  const index=JSON.parse(readFileSync(new URL('data/issue-index.json',root),'utf8'));
+  const issue=index.issues.find(x=>x.date===binding.date);
+  const archive=readFileSync(new URL(issue.path,root));
+  const encoded=readFileSync(new URL('data/course-recovery/2026-12-15.json.gz.b64.txt',root),'utf8');
+  const map=await authenticate(encoded,archive,issue);
+  assert.ok(map);assert.equal(map.size,12);
+  const r=map.get('v24-r11');
+  assert.deepEqual(r.rows[3].slice(0,3),['4344',null,null]);
+  assert.equal(r.rows[3][3][0],29);
+  const regs=r.rows.map(x=>x[0]);
+  assert.equal(raceMatches(r,'v24-r11',r.deadline,regs,'ocha'),true);
+  assert.equal(raceMatches(r,'v24-r11',r.deadline,regs,'gemi'),false);
+  assert.equal(raceMatches(r,'v24-r11',r.deadline,regs.slice().reverse(),'ocha'),false);
+  assert.equal(raceMatches(r,'v24-r11','2026-12-15T20:05:00+09:00',regs,'ocha'),false);
+  assert.equal(await authenticate(encoded+'A',archive,issue),null);
+  assert.equal(await authenticate(encoded,Buffer.concat([archive,Buffer.from(' ')]),issue),null);
+  assert.equal(await authenticate(encoded,archive,{...issue,reporters:{ocha:{input_sha256:'0'.repeat(64)}}}),null);
+});

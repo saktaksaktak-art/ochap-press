@@ -25,7 +25,7 @@
     let source, methodArchiveBytes;
     if(issue.compression==='base64gzip'){
       // Reuse the already received archive bytes for the independently pinned display supplement.
-      if(date==='2026-12-07')methodArchiveBytes=new Uint8Array(await result.arrayBuffer());
+      if(date==='2026-12-07'||date==='2026-12-15')methodArchiveBytes=new Uint8Array(await result.arrayBuffer());
       const ascii=(methodArchiveBytes?new TextDecoder().decode(methodArchiveBytes):await result.text()).trim();
       if(!/^[A-Za-z0-9+/=]+$/.test(ascii))throw new Error('過去号の圧縮データが不正です');
       const raw=atob(ascii);
@@ -100,6 +100,7 @@
       (date>='2026-11-16'?'<script src="./assets/reader-st-supplement.js?v=2"></'+'script>':'')+
       (date>='2026-11-16'?'<script type="module" src="./assets/reader-course-baseline.mjs?v=3"></'+'script>':'')+
       (date==='2026-12-07'?'<script type="module" src="./assets/reader-method-supplement-boot.mjs?v=1"></'+'script>':'')+
+      (date==='2026-12-15'?'<script type="module" src="./assets/reader-course-recovery-20261215.mjs?v=1"></'+'script>':'')+
       '<script src="./assets/reader-analytics.js?v=1"></'+'script>';
     source=source.replace(/<\/head>/i,headTags+'</head>');
     source=source.replace(/<\/body>/i,extraScripts+'</'+'body>');
