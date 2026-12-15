@@ -3,13 +3,13 @@
 import {digest} from './reader-method-supplement.mjs?v=2';
 export const binding=Object.freeze({
   date:'2026-12-15', reporter:'ocha',
-  archive_sha256:'f40ea99e82205a1d08ae2f63ba94c2f58aec790c7ea41f5f6c0716bde36c8',
+  archive_sha256:'f40ea99e82205a1d08ae2f63ba94b94c2f58aec790c7ea41f5f6c0716bde36c8',
   parent_sha256:'4a4bc5024a069b7c82ed83282f24851a760308039cc72315ca237b05710b3f2b',
   effective_sha256:'35c068fe6b96da2ba940fd7753e698f28daa52813689cce14f19568f82ddbd47',
   prefetch_sha256:'181d863a89dd042a8fbf93ef3095c4159f9d44e1cbeb64f66b612ce6dee1617b',
   source_parent_sha256:'3ea2b7be47b1a7914c8b15a2b08debdecdc9f1f27b0926959f99a8a539afda21',
-  payload_sha256:'601624e3ec1910a2d792771061d8a0f43a1a0a1bb8448ec674d5aef42de5ffae',
-  encoded_sha256:'e28f10beb6c98178cbd7748f403e1815f3a52d2a66a2fcb843a0ce638f86ae83'
+  payload_sha256:'98b4f4e3e2fe35e8df864a93fb028e9fec3f03141ce261c7cc5bec70d6b1ea6a',
+  encoded_sha256:'516ba160fb1ddd56cab876e21eb30c3675d0fe69c9a057c5352063ef40f54bee'
 });
 const finite=(v,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
 const rate=v=>v===null||finite(v,100);
