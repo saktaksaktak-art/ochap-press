@@ -247,3 +247,30 @@ test('Dec15 recovery exact archived bytes, saved projection, missing cells and a
   assert.equal(await authenticate(encoded,Buffer.concat([archive,Buffer.from(' ')]),issue),null);
   assert.equal(await authenticate(encoded,archive,{...issue,reporters:{ocha:{input_sha256:'0'.repeat(64)}}}),null);
 });
+
+
+test('provider grade contract: new issue uses PG1, 12 months, matching roster and no old baseline',()=>{
+  const date='2026-12-16';
+  const b={boat:1,registration_number:5278,expected_entry_course:1,course_stats_by_scope:{sg_g1_course:{
+    status:'verified',scope:'national',race_class:'grade_sg_pg1_g1',grades:['SG','PG1','G1'],period_months:12,
+    verification_basis:'provider_display_definition_and_saved_source',provider:'kyoteibiyori',provider_label:'SG/G1',
+    registration_number:'5278',courses_by_number:{1:{course:1,starts:22,first_rate_pct:36}},
+    kimarite_by_course:[{course:1,sample_count:22,win_rates_pct:{nige:36},loss_rates_pct:{sasare:14}}]
+  }}};
+  const r={grade:'PG1',boats:[b]};
+  assert.equal(courseScope(r,date),'sg_g1');assert.equal(courseScope(r,day),'all');
+  assert.equal(displayMonths(r,date),12);
+  assert.equal(gradeCourse(b,12,'expected_course_stats',date).starts,22);
+  assert.equal(gradeCourse(b,6,'expected_course_stats',date),null);
+  assert.equal(gradeCourse({...b,registration_number:9999},12,'expected_course_stats',date),null);
+  assert.equal(gradeCourse({...b,expected_entry_course:2},12,'expected_course_stats',date),null);
+  const legacy={...b,course_stats_by_scope:{sg_g1_course:verified(1,12)}};
+  assert.equal(gradeCourse(legacy,12,'expected_course_stats',date),null);
+  const html=renderCourseMethodSections(r,date,null,badge,'NATIONAL','GRADE');
+  assert.match(html,/全国・全レース区分・直近6か月/);
+  assert.match(html,/全国SG・PG1・G1（日和区分）・直近1年/);
+  assert.match(html,/36%/);assert.match(html,/14%/);
+  assert.doesNotMatch(html,/全国SG・G1のみ/);
+  assert.equal((html.match(/class="ochap-method-section"/g)||[]).length,2);
+  assert.equal(displayMonths({grade:'SG',boats:[]},date),12);
+});
