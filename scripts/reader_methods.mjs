@@ -10,9 +10,11 @@ const winnerLabels = ['差し','まくり','まくり差し'];
 const loserLabels = ['差され','まくられ','まくり差され'];
 const baselineSchema = 'ochap.course-national-benchmark.v1';
 
-export function courseScope(race) {
+const newGradePolicy = issueDate => typeof issueDate==='string' && issueDate >= '2026-12-16';
+export function courseScope(race, issueDate) {
   const grade=String(race.grade_number_source ?? race.grade ?? '').toUpperCase()
     .replace(/[Ⅰⅰ]/g,'1').replace(/[Ⅱⅱ]/g,'2').replace(/[Ⅲⅲ]/g,'3').trim();
+  if (newGradePolicy(issueDate) && /^(SG[AB]?|PG1[AB]?|G1[AB]?)$/.test(grade)) return 'sg_g1';
   if (/^(SG|G1(?![0-9])[AB]?)$/.test(grade)) return 'sg_g1';
   if (/^(PG1[AB]?|G[23][AB]?|IPPAN|一般戦?)$/.test(grade)) return 'all';
   return race.is_sg_g1_venue === true ? 'sg_g1' : 'all';
@@ -22,16 +24,32 @@ function confirmedGrade(x) {
   return x?.status === 'verified' && x.scope === 'national' &&
     x.race_class === 'sg_g1' && exactGrades(x.grades) && [6,12].includes(x.period_months);
 }
-export function gradeCourse(b, months, field) {
+export function gradeCourse(b, months, field, issueDate) {
   const record = b.course_stats_by_scope?.sg_g1_course;
   const series = record?.periods?.[months] ?? record;
   const value = series?.[field];
+  if(newGradePolicy(issueDate)){
+    if(months!==12||series?.status!=='verified'||series.scope!=='national'||
+       series.race_class!=='grade_sg_pg1_g1'||series.period_months!==12||
+       series.verification_basis!=='provider_display_definition_and_saved_source'||
+       JSON.stringify(series.grades)!==JSON.stringify(['SG','PG1','G1'])||
+       series.provider!=='kyoteibiyori'||series.provider_label!=='SG/G1'||
+       String(series.registration_number)!==String(b.registration_number))return null;
+    const course=Number(b.boat);
+    if(!Number.isInteger(course)||course<1||course>6||
+       (b.expected_entry_course!=null&&Number(b.expected_entry_course)!==course))return null;
+    const source=field==='expected_course_stats'?series.courses_by_number?.[course]:
+      field==='expected_method_stats'?series.kimarite_by_course?.find(r=>r?.course===course):null;
+    if(!source||source.course!==course||(value!=null&&JSON.stringify(value)!==JSON.stringify(source)))return null;
+    return source;
+  }
   if (!confirmedGrade(series) || series.period_months !== months ||
       !value || value.course !== Number(b.boat)) return null;
   return value;
 }
-export function displayMonths(race) {
-  if (courseScope(race) === 'all') return 6;
+export function displayMonths(race,issueDate) {
+  if (courseScope(race,issueDate) === 'all') return 6;
+  if (newGradePolicy(issueDate)) return 12;
   const fields = ['expected_course_stats','expected_method_stats'];
   const available = months => race.boats.flatMap(b => fields.map(f => gradeCourse(b, months, f))).filter(Boolean).length;
   // Pick one whole-table window. Never mix periods per cell or per racer.
@@ -161,15 +179,17 @@ export function nationalMethod(b, issueDate) {
   return row;
 }
 
-export function renderReaderMethods(race, issueDate, baseline, badge, months=displayMonths(race), scope=courseScope(race)) {
+export function renderReaderMethods(race, issueDate, baseline, badge, months=displayMonths(race,issueDate), scope=courseScope(race,issueDate)) {
   if (!['all','sg_g1'].includes(scope) || (scope==='all' && months!==6) || ![6,12].includes(months)) throw new Error('Invalid course method scope/period');
   const rows = race.boats.map(b => ({
     course:Number(b.boat), b,
-    method: scope==='sg_g1' ? gradeCourse(b,months,'expected_method_stats') : nationalMethod(b,issueDate)
+    method: scope==='sg_g1' ? gradeCourse(b,months,'expected_method_stats',issueDate) : nationalMethod(b,issueDate)
   }));
-  const grouping = readBaseline(baseline,issueDate,scope,months);
+  // Old official SG/G1 two-grade average cannot benchmark the new provider scope.
+  const providerGrade = scope==='sg_g1'&&newGradePolicy(issueDate);
+  const grouping = providerGrade?null:readBaseline(baseline,issueDate,scope,months);
   const ref = gradeNigashiReference(grouping);
-  const title = scope==='sg_g1'?'全国SG・G1のみ':'全国・全レース区分';
+  const title = providerGrade?'全国SG・PG1・G1（日和区分）':scope==='sg_g1'?'全国SG・G1のみ':'全国・全レース区分';
   const rowHtml = rows.map(({course,b,method})=> {
     const cells = Array.from({length:4},(_,i)=>{
       const item=metric(course,method,i);
@@ -208,9 +228,9 @@ export function renderReaderMethods(race, issueDate, baseline, badge, months=dis
 export function renderCourseMethodSections(race, issueDate, baseline, badge, nationalTable, gradeTable='', legacyGradeTable='') {
   const national='<h3>全国全レースコース成績（直近6か月）</h3>'+nationalTable+
     renderReaderMethods(race,issueDate,baseline,badge,6,'all');
-  if(courseScope(race)!=='sg_g1')return national;
+  if(courseScope(race,issueDate)!=='sg_g1')return national;
   return national+gradeTable+
-    renderReaderMethods(race,issueDate,baseline,badge,displayMonths(race),'sg_g1')+legacyGradeTable;
+    renderReaderMethods(race,issueDate,baseline,badge,displayMonths(race,issueDate),'sg_g1')+legacyGradeTable;
 }
 
 /** Modern archived tables: build only a matching national comparison, never
