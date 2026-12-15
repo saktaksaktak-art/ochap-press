@@ -49,6 +49,106 @@ def validate(html, date):
     return raw, data
 
 
+
+def course_method_audit(html):
+    """Presentation coverage only; no claims about source acquisition or prediction use.
+    The frozen HTML is read-only. Unknown legacy markup stays unclassified.
+    """
+    text = html.decode("utf-8")
+    def plain(value):
+        return re.sub(r"<[^>]*>", "", value).strip()
+    def state(table, method=False):
+        if not table:
+            return "absent"
+        body = re.search(r"<tbody>(.*?)</tbody>", table, re.S)
+        if not body:
+            return "unclassified"
+        rows = re.findall(r"<tr\b[^>]*>(.*?)</tr>", body[1], re.S)
+        if len(rows) != 6:
+            return "unclassified"
+        cells = []
+        for row in rows:
+            values = re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.S)
+            if not method:
+                values = values[1:]
+            if len(values) != (5 if method else 8):
+                return "unclassified"
+            cells += [plain(v) for v in values]
+        # Known inapplicable cells are not observations; 0/0%/0走 are.
+        observed = [v for v in cells if v and "未取得" not in v and v not in ("—", "-", "対象外")]
+        return "observed_or_partial" if observed else "all_missing"
+    result = {"schema":"ochap.press.course-method-coverage.v1","scope":"rendered_html_only",
+              "races":0,"grade_races":0,"unclassified_races":0,"anomalies":[]}
+    for rid, article in re.findall(r'<article\b[^>]*\bid="(v\d+-r\d+)"[^>]*>(.*?)</article>', text, re.S):
+        result["races"] += 1
+        section = re.search(r"<details\b[^>]*><summary>02[^<]*決まり手</summary>(.*?)</details>",article,re.S)
+        if not section:
+            result["unclassified_races"] += 1
+            continue
+        section = section[1]
+        grade = "SG/G1コース成績" in section or "全国SG・G1のみ・直近" in section
+        if grade:
+            result["grade_races"] += 1
+        def headed(label):
+            match = re.search(r"<h3>"+re.escape(label)+r"</h3>\s*<div\b[^>]*>\s*(<table\b[^>]*>.*?</table>)",section,re.S)
+            return match[1] if match else None
+        national = headed("全国全レースコース成績（直近6か月）")
+        if not national and not grade:
+            match = re.search(r'<table\b[^>]*class="rich-course"[^>]*>.*?</table>',section,re.S)
+            national = match[0] if match else None
+        methods = {}
+        for block in re.findall(r'<div class="ochap-method-section">(.*?)</div>',section,re.S):
+            table = re.search(r"<table\b[^>]*>.*?</table>",block,re.S)
+            if not table:
+                continue
+            if "全国・全レース区分・直近6か月" in block:
+                methods["national"] = table[0]
+            elif "全国SG・G1のみ・直近" in block:
+                methods["grade"] = table[0]
+        # No known modern heading or method caption: do not infer an old schema.
+        if not grade and not methods:
+            result["unclassified_races"] += 1
+            continue
+        tables = {"national_course":state(national),"national_method":state(methods.get("national"),True)}
+        if grade:
+            tables.update(grade_course=state(headed("SG/G1コース成績")),
+                          grade_method=state(methods.get("grade"),True))
+        abnormal = {key:value for key,value in tables.items() if value != "observed_or_partial"}
+        if abnormal:
+            result["anomalies"].append({"race_id":rid,"tables":abnormal})
+    return result
+
+
+def report_course_method_coverage(html, date):
+    result = course_method_audit(html)
+    result["date"] = date
+    print("COURSE_METHOD_AUDIT "+json.dumps(result,ensure_ascii=False,separators=(",",":")))
+    if result["anomalies"]:
+        print(f"::warning::Course/method coverage anomaly: {date} {len(result['anomalies'])}/{result['races']} races; rendered HTML only")
+    return result
+
+
+def course_method_audit_test():
+    national = "全国全レースコース成績（直近6か月）"
+    grade = "SG/G1コース成績"
+    def table(n,value,method=False):
+        key = "<th>艇</th>" if method else "<td>艇</td>"
+        return "<table><tbody>"+("<tr>"+key+("<td>"+value+"</td>")*n+"</tr>")*6+"</tbody></table>"
+    def course(label,value):
+        return "<h3>"+label+'</h3><div class="table-scroll">'+table(8,value)+"</div>"
+    def method(label,value):
+        return '<div class="ochap-method-section">'+table(5,value,True)+"<p>"+label+"</p></div>"
+    def html(section):
+        return ('<article id="v24-r1"><details><summary>02 🍵Pコースデータ・決まり手</summary>'+section+"</details></article>").encode()
+    n=course(national,"0走")+method("全国・全レース区分・直近6か月","0%")
+    g=course(grade,"未取得")+method("全国SG・G1のみ・直近6か月","未取得")
+    assert course_method_audit(html(n))["anomalies"]==[]
+    assert course_method_audit(html(n+g))["anomalies"]==[{"race_id":"v24-r1","tables":{"grade_course":"all_missing","grade_method":"all_missing"}}]
+    assert course_method_audit(html(g))["anomalies"][0]["tables"]["national_course"]=="absent"
+    assert course_method_audit(html(g))["anomalies"][0]["tables"]["national_method"]=="absent"
+    assert course_method_audit(html(n+g.replace("未取得","0走")))["anomalies"]==[]
+    print("PASS: scope coverage audit separates absent, missing, zero, and unclassified")
+
 def archive_test():
     day = '2026-11-16'
     issue = next(i for i in json.loads((ROOT/'data/issue-index.json').read_bytes())['issues'] if i['date'] == day)
@@ -131,7 +231,14 @@ if __name__ == '__main__':
     cli.add_argument('--date')
     args = cli.parse_args()
     if args.html:
-        validate(read(args.html), args.date)
+        html = read(args.html)
+        validate(html, args.date)
+        report_course_method_coverage(html, args.date)
     else:
         archive_test()
         renderer_test()
+        course_method_audit_test()
+        index = json.loads((ROOT/'data/issue-index.json').read_bytes())
+        issue = next((i for i in index['issues'] if i['date'] == index.get('default_date')), None)
+        if issue and (ROOT/issue['path']).is_file():
+            report_course_method_coverage(read(ROOT/issue['path']), issue['date'])
