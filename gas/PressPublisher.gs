@@ -152,7 +152,18 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
     console.log(JSON.stringify(publishResult));
     return publishResult;
   } finally {
-    lock.releaseLock();
+    // Reuse the existing scheduled publisher; do not start or recover BC.
+    try {
+      if (!Array.isArray(explicitDates) && !forcePublish && typeof OCHAP_BC_HEATMAP_PUBLISH_TICK_ === 'function') {
+        var heatmap = OCHAP_BC_HEATMAP_PUBLISH_TICK_();
+        console.log('BC heatmap bridge: ' + String(heatmap.status));
+      }
+    } catch (heatmapErr) {
+      // Optional derived publication must never fail or delay the newspaper retry path.
+      console.log('BC heatmap bridge: HOLD_NONBLOCKING');
+    } finally {
+      lock.releaseLock();
+    }
   }
 }
 

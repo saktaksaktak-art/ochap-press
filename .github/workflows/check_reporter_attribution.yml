@@ -30,6 +30,7 @@ jobs:
           node scripts/test_special_races.js
           node scripts/test_cancellation_reader.js
           node --test tests/test_press_publisher_timing.cjs
+          node --test tests/test_bc_heatmap_gas.cjs
           python3 scripts/check_published_ticket_loading.py
           python3 scripts/check_public_editorial.py
           node --test tests/test_reader_methods.mjs
