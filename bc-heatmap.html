@@ -87,7 +87,16 @@
     d.venues.forEach((v,i)=>{if(v.venue_code!==i+1||v.name!==venues[i]||v.races?.length!==12)throw Error('場・レース番号が不正です');v.races.forEach((c,j)=>{if(c.race!==j+1||keys.some(k=>!Number.isSafeInteger(c[k])||c[k]<0)||c.accuracy_n>c.n||['head_hits','main_hits','exacta_hits'].some(k=>c[k]>c.accuracy_n)||(!c.n&&keys.some(k=>c[k]!==0))||(!c.stake_yen&&c.return_yen))throw Error('集計値が不正です');});});
     const t=sum(d.venues.flatMap(v=>v.races));if(keys.some(k=>!Number.isSafeInteger(t[k])||t[k]!==d.totals?.[k]))throw Error('集計総数が一致しません');
   }
-  function meta(d){const stamp=typeof d.updated_at==='string'&&/(?:Z|[+-]\d{2}:\d{2})$/.test(d.updated_at)&&Number.isFinite(Date.parse(d.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'short',timeStyle:'short'}).format(new Date(d.updated_at))+' JST':'未提供';return d.period_start+'〜'+d.period_end+'／正式BC '+d.totals.n.toLocaleString('ja-JP')+'R／revision '+d.source_revision+'／集計更新日時：'+stamp;}
+  function coverageWarning(d,now=new Date()){
+  const jst=new Date(now.getTime()+9*3600000);
+  const expected=new Date(jst.getTime()-(jst.getUTCHours()<4?2:1)*86400000).toISOString().slice(0,10);
+  const stampValid=typeof d.updated_at==='string'&&/(?:Z|[+-]\d{2}:\d{2})$/.test(d.updated_at)&&Number.isFinite(Date.parse(d.updated_at));
+  const notes=[];
+  if(d.period_end<expected)notes.push('集計対象日が遅れています（'+expected+'までの反映を確認してください）');
+  if(!stampValid)notes.push('集計更新日時が未確認です');
+  return notes.length?'／注意：'+notes.join('・'):'';
+}
+  function meta(d){const stamp=typeof d.updated_at==='string'&&/(?:Z|[+-]\d{2}:\d{2})$/.test(d.updated_at)&&Number.isFinite(Date.parse(d.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'short',timeStyle:'short'}).format(new Date(d.updated_at))+' JST':'未提供';return d.period_start+'〜'+d.period_end+'／正式BC '+d.totals.n.toLocaleString('ja-JP')+'R／revision '+d.source_revision+'／集計更新日時：'+stamp+coverageWarning(d);}
   return {keys,metrics,sum,rate,denom,value,fmt,band,reason,rows,ranked,validate,meta};
 })());
 </script></body></html>
