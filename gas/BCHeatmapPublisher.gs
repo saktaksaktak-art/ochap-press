@@ -156,3 +156,30 @@ function OCHAP_BC_HEATMAP_PUBLISH_TICK_() {
     source_revision:desired.source_revision,n:desired.totals.n,period_end:desired.period_end,public_blob_sha:saved.sha,checked_at:new Date().toISOString()};
   props.setProperty(OCHAP_HEATMAP_RECEIPT_,JSON.stringify(receipt));return receipt;
 }
+
+/** Read-only runtime preflight; no BC invocation, Git writes or trigger changes. */
+function OCHAP_BC_HEATMAP_STATUS() {
+  var props=PropertiesService.getScriptProperties(),token=props.getProperty('OCHAP_GITHUB_READ_TOKEN');
+  if(!token)return {status:'HOLD_EXISTING_READ_CREDENTIAL'};
+  var report={status:'HOLD',checked_at:new Date().toISOString()};
+  try {
+    var state=OCHAP_HEATMAP_STATE_(token);
+    report.state_ref_read=true;
+    report.state_commit=state.commit;
+    var runs=OCHAP_PRESS_GH_REQ_(OCHAP_HEATMAP_PRIVATE_+'/actions/workflows/backcheck_deterministic.yml/runs?branch=main&event=schedule&per_page=1','get',null,token);
+    report.actions_read=Array.isArray(runs.workflow_runs);
+    if(runs.workflow_runs.length){
+      var id=runs.workflow_runs[0].id;
+      var artifacts=OCHAP_PRESS_GH_REQ_(OCHAP_HEATMAP_PRIVATE_+'/actions/runs/'+id+'/artifacts?per_page=1','get',null,token);
+      report.artifact_list_read=Array.isArray(artifacts.artifacts);
+    }
+    var writeToken=OCHAP_PRESS_GET_TOKEN_();
+    var pub=OCHAP_HEATMAP_READ_(writeToken);
+    report.public_read=true;report.source_revision=pub.data.source_revision;
+    report.pages_readback=OCHAP_HEATMAP_PAGES_CHECK_(pub.data);
+    report.public_matches_current_state=pub.data.source_blob_sha===state.blob;
+    report.status=report.actions_read&&report.artifact_list_read?'READ_ONLY_PREFLIGHT_PASS':'HOLD_ARTIFACT_ACCESS';
+    // No write probe here: existing credential write capability is verified on real publication only.
+  } catch(e) { report.status='HOLD_RUNTIME_ACCESS_OR_READBACK'; }
+  console.log(JSON.stringify(report));return report;
+}
