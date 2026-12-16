@@ -92,6 +92,11 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
       if (!forcePublish && existingReceipt &&
           existingReceipt.drive_input_fingerprint === bundle.driveInputFingerprint &&
           existingReceipt.status === 'PUBLISHED_AND_GIT_COMMIT_VERIFIED') {
+        // A Git receipt is not a Pages publication receipt. Retry only HTTP
+        // readback for the committed artifact; do not create another Git commit.
+        if (OCHAP_PRESS_REFRESH_PAGES_RECEIPT_(existingReceipt)) {
+          OCHAP_PRESS_WRITE_RECEIPT_(folder, dateStr, existingReceipt, cfg);
+        }
         console.log('IDEMPOTENT_SKIP for ' + dateStr + ' (commit ' + existingReceipt.git_commit_sha + ')');
         continue;
       }
@@ -115,7 +120,11 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
         schema: cfg.receiptSchema,
         drive_input_fingerprint: b.driveInputFingerprint,
         date: b.date,
-        published_at_jst: OCHAP_PRESS_NOW_JST_(),
+        // Legacy field describes the Git receipt, not first public visibility.
+        published_at_jst: publishResult.publishedAtJst,
+        publication_timestamp_kind: 'git_commit_readback',
+        git_committed_at_jst: publishResult.publishedAtJst,
+        public_readback_confirmed_at_jst: pagesCheck.verified ? pagesCheck.checked_at_jst : null,
         repository: cfg.owner + '/' + cfg.repo,
         branch: cfg.branch,
         git_commit_sha: publishResult.commitSha,
@@ -186,6 +195,21 @@ function OCHAP_PRESS_PAGES_HTTP_CHECK_(date, expectedSha) {
     result.verified = result.archive_sha256 === expectedSha;
   } catch (e) { result.error = 'HTTP_VERIFICATION_UNAVAILABLE'; }
   return result;
+}
+
+// Only advance public verification for the same already committed archive.
+// An unavailable HTTP check must never erase an earlier confirmed observation.
+function OCHAP_PRESS_REFRESH_PAGES_RECEIPT_(receipt) {
+  if (!receipt || receipt.status !== 'PUBLISHED_AND_GIT_COMMIT_VERIFIED' ||
+      receipt.pages_deployment_verified === true ||
+      !/^[0-9a-f]{64}$/.test(receipt.html_gz_b64_sha256 || '')) return false;
+  var checked = OCHAP_PRESS_PAGES_HTTP_CHECK_(receipt.date, receipt.html_gz_b64_sha256);
+  receipt.pages_http_evidence = checked;
+  receipt.pages_deployment_verified = checked.verified === true;
+  if (checked.verified === true && !receipt.public_readback_confirmed_at_jst) {
+    receipt.public_readback_confirmed_at_jst = checked.checked_at_jst;
+  }
+  return true;
 }
 
 function OCHAP_PRESS_GET_TOKEN_() {
@@ -376,7 +400,8 @@ function OCHAP_PRESS_COMMIT_BUNDLES_TO_GITHUB_(bundles, token, cfg) {
     }
     var issueEntry = existingIdx >= 0 ? Object.assign({}, manifest.issues[existingIdx]) : {};
     issueEntry.date = b.date;
-    issueEntry.label = b.label;
+    // Preserve a previously verified editorial label (including delayed release).
+    issueEntry.label = issueEntry.label || b.label;
     issueEntry.path = archPath;
     issueEntry.compression = 'base64gzip';
     issueEntry.gemi_tabs = Boolean(b.gemiGzB64Text) || issueEntry.gemi_tabs === true;
