@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2026-12-19",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2026-12-19T20:58:40+09:00",
+  "checked_at_jst": "2026-12-19T21:08:41+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -27504,8 +27504,185 @@
         "refund_boats": [],
         "race_no": 11
       }
+    },
+    {
+      "venue": "大村",
+      "venue_code": 24,
+      "race_no": 12,
+      "order": [
+        1,
+        5,
+        6
+      ],
+      "method": "逃げ",
+      "trifecta_payout_yen": 4290,
+      "official_confirmed": false,
+      "result_status": "API_REPORTED",
+      "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261219.json",
+      "source_observed_at_jst": "2026-12-19T21:08:41+09:00",
+      "api_result": {
+        "date": "2026-12-19",
+        "stadium_number": 24,
+        "race_number": 12,
+        "wind_speed_source": "3m",
+        "wind_speed": 3,
+        "wind_direction_number_source": "南西",
+        "wind_direction_number": 11,
+        "wave_height_source": "2cm",
+        "wave_height": 2,
+        "weather_number_source": "曇り",
+        "weather_number": 2,
+        "air_temperature_source": "12.0℃",
+        "air_temperature": 12,
+        "water_temperature_source": "16.0℃",
+        "water_temperature": 16,
+        "technique_number_source": "逃げ",
+        "technique_number": 1,
+        "remarks": null,
+        "racers": {
+          "1": {
+            "entry_number": 1,
+            "course_number": 1,
+            "start_timing_source": ".07",
+            "start_timing": 0.07,
+            "place_number_source": "1",
+            "place_number": 1,
+            "number_source": "4445",
+            "number": 4445,
+            "name": "宮地 元輝"
+          },
+          "2": {
+            "entry_number": 2,
+            "course_number": 2,
+            "start_timing_source": ".11",
+            "start_timing": 0.11,
+            "place_number_source": "転",
+            "place_number": 9,
+            "number_source": "4166",
+            "number": 4166,
+            "name": "吉田 拡郎"
+          },
+          "3": {
+            "entry_number": 3,
+            "course_number": 3,
+            "start_timing_source": ".09",
+            "start_timing": 0.09,
+            "place_number_source": "4",
+            "place_number": 4,
+            "number_source": "4939",
+            "number": 4939,
+            "name": "宮之原 輝紀"
+          },
+          "4": {
+            "entry_number": 4,
+            "course_number": 4,
+            "start_timing_source": ".05",
+            "start_timing": 0.05,
+            "place_number_source": "妨",
+            "place_number": 7,
+            "number_source": "4320",
+            "number": 4320,
+            "name": "峰 竜太"
+          },
+          "5": {
+            "entry_number": 5,
+            "course_number": 5,
+            "start_timing_source": ".04",
+            "start_timing": 0.04,
+            "place_number_source": "2",
+            "place_number": 2,
+            "number_source": "4371",
+            "number": 4371,
+            "name": "西山 貴浩"
+          },
+          "6": {
+            "entry_number": 6,
+            "course_number": 6,
+            "start_timing_source": ".04",
+            "start_timing": 0.04,
+            "place_number_source": "3",
+            "place_number": 3,
+            "number_source": "3941",
+            "number": 3941,
+            "name": "池田 浩二"
+          }
+        },
+        "payouts": {
+          "trifecta": [
+            {
+              "combination": "1-5-6",
+              "amount": 4290,
+              "label": null
+            }
+          ],
+          "trio": [
+            {
+              "combination": "1=5=6",
+              "amount": 3360,
+              "label": null
+            }
+          ],
+          "exacta": [
+            {
+              "combination": "1-5",
+              "amount": 1380,
+              "label": null
+            }
+          ],
+          "quinella": [
+            {
+              "combination": "1=5",
+              "amount": 1090,
+              "label": null
+            }
+          ],
+          "quinella_place": [
+            {
+              "combination": "1=5",
+              "amount": 460,
+              "label": null
+            },
+            {
+              "combination": "1=6",
+              "amount": 430,
+              "label": null
+            },
+            {
+              "combination": "5=6",
+              "amount": 1430,
+              "label": null
+            }
+          ],
+          "win": [
+            {
+              "combination": "1",
+              "amount": 120,
+              "label": null
+            }
+          ],
+          "place": [
+            {
+              "combination": "1",
+              "amount": 110,
+              "label": null
+            },
+            {
+              "combination": "5",
+              "amount": 220,
+              "label": null
+            }
+          ]
+        },
+        "refunds": []
+      },
+      "exacta_payout_yen": 1380,
+      "refund_boats": [],
+      "trifecta_popularity": 18,
+      "exacta_popularity": 5,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261219&jcd=24&rno=12",
+      "popularity_observed_at_jst": "2026-12-19T21:08:41+09:00"
     }
   ],
   "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
-  "result_changed_at_jst": "2026-12-19T20:58:41+09:00"
+  "result_changed_at_jst": "2026-12-19T21:08:47+09:00"
 }
