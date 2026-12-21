@@ -135,9 +135,16 @@ function OCHAP_BC_HEATMAP_PUBLISH_TICK_() {
   if(!readToken)return {status:'HOLD_EXISTING_READ_CREDENTIAL'};
   var writeToken=OCHAP_PRESS_GET_TOKEN_();
   var state=OCHAP_HEATMAP_STATE_(readToken);
-  var previous=JSON.parse(props.getProperty(OCHAP_HEATMAP_RECEIPT_)||'null');
-  if(previous&&previous.state_commit===state.commit&&previous.status==='PAGES_VERIFIED')return previous;
-  var old=OCHAP_HEATMAP_READ_(writeToken),desired=old.data;
+  var previous=null;
+  try{previous=JSON.parse(props.getProperty(OCHAP_HEATMAP_RECEIPT_)||'null');}catch(e){}
+  // A branch commit can change without changing canonical state.json. Only
+  // a completed Git+Pages receipt for that exact state blob can be reused.
+  // Keep its original observation time/commit, never fabricate a new receipt.
+  if(previous&&previous.status==='PAGES_VERIFIED'&&previous.source_blob_sha===state.blob&&
+      /^[a-f0-9]{40}$/.test(previous.state_commit||'')&&/^[a-f0-9]{40}$/.test(previous.public_blob_sha||'')&&
+      Number.isInteger(previous.source_revision)&&previous.source_revision>=0&&
+      Number.isInteger(previous.n)&&previous.n>=0&&isFinite(Date.parse(previous.checked_at)))return previous;
+  var old=OCHAP_HEATMAP_READ_(writeToken),desired=old.data,wrote=false;
   if(old.data.source_blob_sha!==state.blob){
     var incoming=OCHAP_HEATMAP_FIND_(readToken,state);
     if(!incoming)return {status:'HOLD_CURRENT_HANDOFF_NOT_READY',state_commit:state.commit};
@@ -146,9 +153,12 @@ function OCHAP_BC_HEATMAP_PUBLISH_TICK_() {
     if(OCHAP_HEATMAP_CANON_(old.data)!==OCHAP_HEATMAP_CANON_(desired)){
       var content=Utilities.base64Encode(Utilities.newBlob(JSON.stringify(desired)+'\n').getBytes());
       OCHAP_PRESS_GH_REQ_(OCHAP_HEATMAP_PUBLIC_,'put',{message:'Refresh verified formal BC heatmap',branch:'main',sha:old.sha,content:content},writeToken);
+      wrote=true;
     }
   }
-  var saved=OCHAP_HEATMAP_READ_(writeToken);
+  // If no write took place the initial verified Git read is the readback;
+  // pending Pages verification must still run, and writes always read back.
+  var saved=wrote?OCHAP_HEATMAP_READ_(writeToken):old;
   OCHAP_HEATMAP_ASSERT_(OCHAP_HEATMAP_CANON_(saved.data)===OCHAP_HEATMAP_CANON_(desired),'PUBLIC_GIT_READBACK_MISMATCH');
   var verified=false;
   try{verified=OCHAP_HEATMAP_PAGES_CHECK_(desired);}catch(e){}

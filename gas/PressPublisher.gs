@@ -75,6 +75,9 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
     var token = OCHAP_PRESS_GET_TOKEN_();
     var folder = DriveApp.getFolderById(cfg.pressDriveFolderId);
 
+    // One complete metadata inventory per existing tick; no new trigger or
+    // permission. If Drive checksums cannot be obtained, retain the full route.
+    var inventory = forcePublish ? null : OCHAP_PRESS_DRIVE_CHECKSUM_INVENTORY_(cfg);
     var candidateDates = Array.isArray(explicitDates) && explicitDates.length
       ? explicitDates.slice().sort()
       : OCHAP_PRESS_DISCOVER_DATES_IN_FOLDER_(folder, cfg);
@@ -86,15 +89,35 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
     var toPublish = [];
     for (var i = 0; i < candidateDates.length; i++) {
       var dateStr = candidateDates[i];
-      var bundle = OCHAP_PRESS_LOAD_DRIVE_ISSUE_BUNDLE_(folder, dateStr, cfg);
-      if (!bundle) continue;
       var existingReceipt = OCHAP_PRESS_READ_RECEIPT_(folder, dateStr, cfg);
+      var snapshot = inventory ? OCHAP_PRESS_SOURCE_CHECKSUM_SNAPSHOT_(inventory, dateStr, cfg) : null;
+      if (!forcePublish && OCHAP_PRESS_CHECKSUM_RECEIPT_VALID_(existingReceipt,dateStr,cfg) &&
+          snapshot && JSON.stringify(snapshot) === JSON.stringify(existingReceipt.drive_source_checksums_v1)) {
+        // Pending public readback is not a completed publication. Retry the
+        // existing HTTP verification only, with no input load or Git write.
+        if (OCHAP_PRESS_REFRESH_PAGES_RECEIPT_(existingReceipt)) {
+          OCHAP_PRESS_WRITE_RECEIPT_(folder, dateStr, existingReceipt, cfg);
+        }
+        console.log('SOURCE_SHA_UNCHANGED_SKIP for ' + dateStr);
+        continue;
+      }
+      var bundle = OCHAP_PRESS_LOAD_DRIVE_ISSUE_BUNDLE_(folder, dateStr, cfg, snapshot);
+      if (!bundle) continue;
       if (!forcePublish && existingReceipt &&
           existingReceipt.drive_input_fingerprint === bundle.driveInputFingerprint &&
           existingReceipt.status === 'PUBLISHED_AND_GIT_COMMIT_VERIFIED') {
         // A Git receipt is not a Pages publication receipt. Retry only HTTP
         // readback for the committed artifact; do not create another Git commit.
-        if (OCHAP_PRESS_REFRESH_PAGES_RECEIPT_(existingReceipt)) {
+        var updated = OCHAP_PRESS_REFRESH_PAGES_RECEIPT_(existingReceipt);
+        // Bootstrap only from exact source bytes read in this invocation and
+        // a previously verified publication receipt with identical fingerprint.
+        if (bundle.driveSourceChecksums &&
+            OCHAP_PRESS_CHECKSUM_RECEIPT_VALID_(existingReceipt,dateStr,cfg) &&
+            JSON.stringify(existingReceipt.drive_source_checksums_v1) !== JSON.stringify(bundle.driveSourceChecksums)) {
+          existingReceipt.drive_source_checksums_v1 = bundle.driveSourceChecksums;
+          updated = true;
+        }
+        if (updated) {
           OCHAP_PRESS_WRITE_RECEIPT_(folder, dateStr, existingReceipt, cfg);
         }
         console.log('IDEMPOTENT_SKIP for ' + dateStr + ' (commit ' + existingReceipt.git_commit_sha + ')');
@@ -145,6 +168,7 @@ function OCHAP_PRESS_GITHUB_PUBLISH_TICK(explicitDates, forcePublish) {
         archive_url: 'https://saktaksaktak-art.github.io/ochap-press/archives/' + b.date + '.html.gz.b64.txt',
         status: 'PUBLISHED_AND_GIT_COMMIT_VERIFIED'
       };
+      if (b.driveSourceChecksums) receipt.drive_source_checksums_v1 = b.driveSourceChecksums;
       OCHAP_PRESS_WRITE_RECEIPT_(folder, b.date, receipt, cfg);
     }
 
@@ -246,14 +270,98 @@ function OCHAP_PRESS_DISCOVER_DATES_IN_FOLDER_(folder, cfg) {
   return Object.keys(dateSet).sort();
 }
 
-function OCHAP_PRESS_LOAD_DRIVE_ISSUE_BUNDLE_(folder, dateStr, cfg) {
+// Google Drive v3 returns checksums for binary files. Use the script's
+// existing Drive OAuth and existing URL Fetch permission; never request new
+// scopes, change a file, log credentials, or retry a failed metadata call.
+function OCHAP_PRESS_DRIVE_CHECKSUM_INVENTORY_(cfg) {
+  var backoffKey='OCHAP_PRESS_CHECKSUM_METADATA_BACKOFF_UNTIL',props=null;
+  try {
+    try{props=PropertiesService.getScriptProperties();}catch(_){}
+    if(props&&Number(props.getProperty(backoffKey)||0)>Date.now())return null;
+    if (!/^[A-Za-z0-9_-]+$/.test(cfg.pressDriveFolderId)) return null;
+    var token = ScriptApp.getOAuthToken(), files = [], seen = {}, page = '';
+    if (!token) return null;
+    for (var n = 0; n < 30; n++) {
+      var q = "'" + cfg.pressDriveFolderId + "' in parents and trashed = false";
+      var url = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+        '&pageSize=1000&fields=' + encodeURIComponent('nextPageToken,incompleteSearch,files(id,name,size,modifiedTime,sha256Checksum)') +
+        (page ? '&pageToken=' + encodeURIComponent(page) : '');
+      var response = UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+token},muteHttpExceptions:true});
+      var status=response.getResponseCode();
+      if (status !== 200) {
+        // Optional metadata service failure must neither consume every tick
+        // nor block the established DriveApp route. No alternate credential.
+        if(props)try{props.setProperty(backoffKey,String(Date.now()+([401,403].indexOf(status)>=0?86400000:3600000)));}catch(_){}
+        return null;
+      }
+      var batch = JSON.parse(response.getContentText());
+      if (batch.incompleteSearch === true || !Array.isArray(batch.files)) return null;
+      for (var i = 0; i < batch.files.length; i++) {
+        var f = batch.files[i];
+        if (!f || typeof f.id !== 'string' || !f.id || seen[f.id] ||
+            typeof f.name !== 'string' || !isFinite(Date.parse(f.modifiedTime))) return null;
+        seen[f.id] = true; files.push(f);
+      }
+      if (!batch.nextPageToken) return files;
+      if (batch.nextPageToken === page) return null;
+      page = batch.nextPageToken;
+    }
+  } catch (_) {}
+  return null;
+}
+function OCHAP_PRESS_SOURCE_CHECKSUM_SNAPSHOT_(inventory,date,cfg) {
+  var k=cfg.knownIssues[date]||{};
+  var specs=[[k.htmlFileId,'ochap_press_'+date+'.html'],
+    [k.htmlGzB64FileId,date+'.html.gz.b64.txt'],[k.gemiGzB64FileId,date+'.json.gz.b64.txt'],
+    [k.gemiPublicJsonFileId,'gemi_public_'+date+'.json'],[k.consensusJsonFileId,'consensus_'+date+'.json']];
+  var out=[];
+  for(var i=0;i<specs.length;i++){
+    var id=specs[i][0],name=specs[i][1];
+    var matches=inventory.filter(function(f){return id?f.id===id:f.name===name;});
+    if(!matches.length){
+      if(id||i===0)return null; // fixed-ID outside inventory or missing required input
+      out.push(null);continue;
+    }
+    matches.sort(function(a,b){return Date.parse(b.modifiedTime)-Date.parse(a.modifiedTime);});
+    if(matches.length>1&&(id||Date.parse(matches[0].modifiedTime)===Date.parse(matches[1].modifiedTime)))return null;
+    var f=matches[0],size=Number(f.size);
+    if(!/^[a-f0-9]{64}$/.test(f.sha256Checksum||'')||!Number.isSafeInteger(size)||size<0||
+        f.size===undefined||f.size===null||f.size==='')return null;
+    out.push({id:f.id,sha256:f.sha256Checksum,size:size});
+  }
+  return out;
+}
+function OCHAP_PRESS_CHECKSUM_RECEIPT_VALID_(r,date,cfg) {
+  return !!(r&&r.schema===cfg.receiptSchema&&r.date===date&&r.repository===cfg.owner+'/'+cfg.repo&&
+    r.branch===cfg.branch&&r.status==='PUBLISHED_AND_GIT_COMMIT_VERIFIED'&&
+    /^[a-f0-9]{40}$/.test(r.git_commit_sha||'')&&/^[a-f0-9]{64}$/.test(r.drive_input_fingerprint||'')&&
+    /^[a-f0-9]{64}$/.test(r.html_gz_b64_sha256||'')&&
+    (r.pages_deployment_verified===false||
+      (r.pages_deployment_verified===true&&r.pages_http_evidence&&r.pages_http_evidence.verified===true&&
+        isFinite(Date.parse(r.public_readback_confirmed_at_jst)))));
+}
+function OCHAP_PRESS_SOURCE_TEXT_(file,slot,proof) {
+  if(!file){
+    if(proof&&proof.expected[slot]!==null)proof.valid=false;
+    return null;
+  }
+  var blob=file.getBlob();
+  if(proof&&proof.valid){
+    var expected=proof.expected[slot],bytes=blob.getBytes();
+    if(!expected||expected.id!==file.getId()||expected.size!==bytes.length||
+        expected.sha256!==OCHAP_PRESS_SHA256_HEX_(bytes))proof.valid=false;
+  }
+  return blob.getDataAsString('UTF-8');
+}
+function OCHAP_PRESS_LOAD_DRIVE_ISSUE_BUNDLE_(folder, dateStr, cfg, sourceSnapshot) {
+  var proof=sourceSnapshot?{expected:sourceSnapshot,valid:true}:null;
   var known = cfg.knownIssues[dateStr] || null;
   var htmlFile = known && known.htmlFileId
     ? DriveApp.getFileById(known.htmlFileId)
     : OCHAP_PRESS_FIND_LATEST_FILE_BY_NAME_(folder, 'ochap_press_' + dateStr + '.html');
   if (!htmlFile) return null;
 
-  var rawHtml = htmlFile.getBlob().getDataAsString('UTF-8');
+  var rawHtml = OCHAP_PRESS_SOURCE_TEXT_(htmlFile,0,proof);
   rawHtml = OCHAP_PRESS_INJECT_COMPAT_GUARD_(rawHtml, dateStr);
   var htmlBytes = Utilities.newBlob(rawHtml, 'text/html', 'ochap_press_' + dateStr + '.html').getBytes();
 
@@ -264,9 +372,10 @@ function OCHAP_PRESS_LOAD_DRIVE_ISSUE_BUNDLE_(folder, dateStr, cfg) {
   var htmlGzB64Text;
   var htmlGzB64FileId = null;
   if (htmlGzB64File) {
-    htmlGzB64Text = htmlGzB64File.getBlob().getDataAsString('UTF-8').replace(/\s+/g, '');
+    htmlGzB64Text = OCHAP_PRESS_SOURCE_TEXT_(htmlGzB64File,1,proof).replace(/\s+/g, '');
     htmlGzB64FileId = htmlGzB64File.getId();
   } else {
+    OCHAP_PRESS_SOURCE_TEXT_(null,1,proof);
     var gzBlob = Utilities.gzip(Utilities.newBlob(htmlBytes, 'text/html', dateStr + '.html'));
     htmlGzB64Text = Utilities.base64Encode(gzBlob.getBytes());
   }
@@ -277,20 +386,21 @@ function OCHAP_PRESS_LOAD_DRIVE_ISSUE_BUNDLE_(folder, dateStr, cfg) {
   var gemiGzB64File = known && known.gemiGzB64FileId
     ? DriveApp.getFileById(known.gemiGzB64FileId)
     : OCHAP_PRESS_FIND_LATEST_FILE_BY_NAME_(folder, dateStr + '.json.gz.b64.txt');
-  var gemiGzB64Text = gemiGzB64File ? gemiGzB64File.getBlob().getDataAsString('UTF-8').replace(/\s+/g, '') : null;
+  var gemiGzB64Raw = OCHAP_PRESS_SOURCE_TEXT_(gemiGzB64File,2,proof);
+  var gemiGzB64Text = gemiGzB64Raw === null ? null : gemiGzB64Raw.replace(/\s+/g, '');
   var gemiGzB64Sha256 = gemiGzB64Text ? OCHAP_PRESS_SHA256_HEX_(Utilities.newBlob(gemiGzB64Text).getBytes()) : null;
 
   // Load compact public JSON for data/gemi/YYYY-MM-DD.json
   var gemiPublicFile = known && known.gemiPublicJsonFileId
     ? DriveApp.getFileById(known.gemiPublicJsonFileId)
     : OCHAP_PRESS_FIND_LATEST_FILE_BY_NAME_(folder, 'gemi_public_' + dateStr + '.json');
-  var gemiPublicText = gemiPublicFile ? gemiPublicFile.getBlob().getDataAsString('UTF-8') : null;
+  var gemiPublicText = OCHAP_PRESS_SOURCE_TEXT_(gemiPublicFile,3,proof);
 
   // Load optional data/consensus/YYYY-MM-DD.json
   var consFile = known && known.consensusJsonFileId
     ? DriveApp.getFileById(known.consensusJsonFileId)
     : OCHAP_PRESS_FIND_LATEST_FILE_BY_NAME_(folder, 'consensus_' + dateStr + '.json');
-  var consText = consFile ? consFile.getBlob().getDataAsString('UTF-8') : null;
+  var consText = OCHAP_PRESS_SOURCE_TEXT_(consFile,4,proof);
 
   var titleMatch = /<title>([^<]+)<\/title>/i.exec(rawHtml);
   var label = (known && known.label) ? known.label : (titleMatch ? titleMatch[1].replace(/^お茶P新聞｜/, '') : dateStr + ' 全国版');
@@ -299,6 +409,7 @@ function OCHAP_PRESS_LOAD_DRIVE_ISSUE_BUNDLE_(folder, dateStr, cfg) {
     date: dateStr,
     label: label,
     htmlFileId: htmlFile.getId(),
+    driveSourceChecksums:proof&&proof.valid?sourceSnapshot:null,
     driveInputFingerprint: OCHAP_PRESS_SHA256_HEX_(Utilities.newBlob(JSON.stringify([rawHtml, htmlGzB64Text, gemiGzB64Text, gemiPublicText, consText])).getBytes()),
     rawHtml: rawHtml,
     htmlGzB64FileId: htmlGzB64FileId,

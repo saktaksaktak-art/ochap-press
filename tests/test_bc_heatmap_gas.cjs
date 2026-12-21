@@ -37,9 +37,11 @@ test('handoff binding requires current state, run, code and aggregate digest',()
   assert.throws(()=>ctx.OCHAP_HEATMAP_BIND_(pkg,run,{...state,commit:'e'.repeat(40)}),/HANDOFF_BINDING/);
   assert.throws(()=>ctx.OCHAP_HEATMAP_BIND_({...pkg,digest:'f'.repeat(64)},run,state),/HANDOFF_BINDING/);
 });
-test('verified receipt skips duplicate publication; pending pages never rewrite',()=>{
+test('verified state blob skips even when branch commit changes; pending pages never rewrite',()=>{
   const data=clone(old),state={commit:'c'.repeat(40),blob:data.source_blob_sha};
-  let receipt={status:'PAGES_VERIFIED',state_commit:state.commit},reads=0,pages=0,writes=0;
+  let receipt={status:'PAGES_VERIFIED',state_commit:'e'.repeat(40),source_blob_sha:state.blob,
+    public_blob_sha:'a'.repeat(40),source_revision:data.source_revision,n:data.totals.n,
+    checked_at:'2026-12-21T01:00:00Z'},reads=0,pages=0,writes=0;
   ctx.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='OCHAP_GITHUB_READ_TOKEN'?'mock-read':JSON.stringify(receipt),setProperty:(k,v)=>{receipt=JSON.parse(v)}})};
   ctx.OCHAP_PRESS_GET_TOKEN_=()=> 'mock-write';
   ctx.OCHAP_HEATMAP_STATE_=()=>state;
@@ -48,9 +50,13 @@ test('verified receipt skips duplicate publication; pending pages never rewrite'
   ctx.OCHAP_PRESS_GH_REQ_=()=>{writes++;throw Error('unexpected write')};
   assert.equal(ctx.OCHAP_BC_HEATMAP_PUBLISH_TICK_().status,'PAGES_VERIFIED');
   assert.equal(reads,0);
+  assert.equal(receipt.state_commit,'e'.repeat(40));
   receipt.status='GIT_VERIFIED_PAGES_PENDING';
   assert.equal(ctx.OCHAP_BC_HEATMAP_PUBLISH_TICK_().status,'PAGES_VERIFIED');
-  assert.equal(reads,2);assert.equal(pages,1);assert.equal(writes,0);
+  assert.equal(reads,1);assert.equal(pages,1);assert.equal(writes,0);
+  receipt={status:'PAGES_VERIFIED',state_commit:state.commit}; // incomplete proof must not skip
+  assert.equal(ctx.OCHAP_BC_HEATMAP_PUBLISH_TICK_().status,'PAGES_VERIFIED');
+  assert.equal(reads,2);assert.equal(pages,2);assert.equal(writes,0);
 });
 test('missing read permission or current artifact does not publish',()=>{
   const state={commit:'e'.repeat(40),blob:'f'.repeat(40)};
