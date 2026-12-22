@@ -68,14 +68,7 @@
     const bundledGemiStyle=/<link\b[^>]*\bhref\s*=\s*["'][^"']*gemi-reporter\.css(?:\?[^"']*)?["']/i.test(source);
     const gemiScript = !cleanGemi && /^assets\/(?:\d{8}\/)?gemi-reporter\.js$/.test(issue.gemi_script || '')
       ? issue.gemi_script : 'assets/gemi-reporter.js';
-    // Reader-only publication notice; do not modify any archived newspaper or prediction.
-    const publicationNotice=date===manifest.default_date
-      ? '<aside id="ochap-publication-notice" aria-label="朝刊発行のお知らせ"><strong>朝刊発行のお知らせ｜12月26日（土）から再開予定</strong><p>12月25日まで休刊とし、12月26日からはグレード開催（SG・PGⅠ・GⅠ・GⅡ・GⅢ）およびナイター・ミッドナイト開催を対象に朝刊を発行します。グレード開催は時間帯を問いません。一般戦のモーニング・昼間・サマータイム開催は対象外です。</p></aside>'
-      : '';
-    const publicationNoticeStyle=publicationNotice
-      ? '<style id="ochap-publication-notice-style">#ochap-publication-notice{box-sizing:border-box;width:calc(100% - 24px);max-width:1040px;margin:12px auto;padding:12px 16px;border:1px solid #81a997;border-left:5px solid #2e785b;border-radius:8px;background:#f0f8f3;color:#194c39;font:14px/1.6 system-ui,-apple-system,sans-serif}#ochap-publication-notice strong{display:block;font-size:15px}#ochap-publication-notice p{margin:5px 0 0}@media print{#ochap-publication-notice{display:none!important}}</style>'
-      : '';
-    const headTags=publicationNoticeStyle+'<link rel="stylesheet" href="./assets/date-nav.css">'+
+    const headTags='<link rel="stylesheet" href="./assets/date-nav.css">'+
       '<link rel="stylesheet" href="./assets/press-roles.css?v=5">'+
       '<link rel="stylesheet" href="./assets/live-results.css?v=3">'+
       '<link rel="stylesheet" href="./assets/special-races.css?v=20261121-inline3">'+
@@ -110,7 +103,6 @@
       (date==='2026-12-15'?'<script type="module" src="./assets/reader-course-recovery-20261215.mjs?v=1"></'+'script>':'')+
       '<script src="./assets/reader-analytics.js?v=1"></'+'script>';
     source=source.replace(/<\/head>/i,headTags+'</head>');
-    if(publicationNotice)source=source.replace(/(<body\b[^>]*>)/i,(_,body)=>body+publicationNotice);
     source=source.replace(/<\/body>/i,extraScripts+'</'+'body>');
     // Keep publication evidence in its JSON response and runtime state, never in a DOM script element.
     document.open();
