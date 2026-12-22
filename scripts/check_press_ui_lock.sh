@@ -12,7 +12,7 @@ check() {
     return 1
   fi
 }
-check "index.html" "a69a9d0e95959e113a30bf6bf6413f9ae83f77ca" # R04-B2 authorized isolated candidate only
+check "index.html" "7b36242afd86c113dca56f935296be1f46a485b9" # 2026-12-22 owner-approved limited morning edition notice only
 check "scripts/render_ochap_frozen.mjs" "7d8a093bb2885650f090b6235c7bc5234d1ca75a" # 2026-12-15 director-approved grade scope/12-month data display only; new issues from Dec 16
 check "scripts/reader_methods.mjs" "2398156ece5cc2f9b32571b8fd6d2b5b0b1da164" # 2026-12-15 director-approved provider grade contract; historical scopes preserved
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
