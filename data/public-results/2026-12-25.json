@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2026-12-25",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2026-12-25T19:28:45+09:00",
+  "checked_at_jst": "2026-12-25T19:48:32+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -6161,8 +6161,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 1870,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2026/20261225.json",
       "source_observed_at_jst": "2026-12-25T19:18:30+09:00",
       "api_result": {
@@ -6325,7 +6325,23 @@
       "trifecta_popularity": 7,
       "exacta_popularity": 2,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20261225&jcd=07&rno=9",
-      "popularity_observed_at_jst": "2026-12-25T19:18:31+09:00"
+      "popularity_observed_at_jst": "2026-12-25T19:18:31+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20261225&jcd=07",
+      "official_html_sha256": "f8f71d1afd12f67acf485490f7a36ccd6050e75642a367d78e422705db44eac2",
+      "source_confirmed_at_jst": "2026-12-25T19:48:32+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          4,
+          3
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 1870,
+        "exacta_payout_yen": 430,
+        "refund_boats": [],
+        "race_no": 9
+      }
     },
     {
       "venue": "常滑",
@@ -30962,8 +30978,39 @@
       }
     }
   ],
-  "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
   "cancellations": [
+    {
+      "venue_code": 15,
+      "race_no": 9,
+      "status": "OFFICIAL_CANCELLED",
+      "announcement": "9R以降中止",
+      "source_url": "https://www.boatrace.jp/owpc/pc/race/index?hd=20261225",
+      "observed_at_jst": "2026-12-25T19:48:28+09:00"
+    },
+    {
+      "venue_code": 15,
+      "race_no": 10,
+      "status": "OFFICIAL_CANCELLED",
+      "announcement": "9R以降中止",
+      "source_url": "https://www.boatrace.jp/owpc/pc/race/index?hd=20261225",
+      "observed_at_jst": "2026-12-25T19:48:28+09:00"
+    },
+    {
+      "venue_code": 15,
+      "race_no": 11,
+      "status": "OFFICIAL_CANCELLED",
+      "announcement": "9R以降中止",
+      "source_url": "https://www.boatrace.jp/owpc/pc/race/index?hd=20261225",
+      "observed_at_jst": "2026-12-25T19:48:28+09:00"
+    },
+    {
+      "venue_code": 15,
+      "race_no": 12,
+      "status": "OFFICIAL_CANCELLED",
+      "announcement": "9R以降中止",
+      "source_url": "https://www.boatrace.jp/owpc/pc/race/index?hd=20261225",
+      "observed_at_jst": "2026-12-25T19:48:28+09:00"
+    },
     {
       "venue_code": 24,
       "race_no": 5,
@@ -31029,5 +31076,6 @@
       "observed_at_jst": "2026-12-25T18:08:29+09:00"
     }
   ],
-  "result_changed_at_jst": "2026-12-25T19:28:46+09:00"
+  "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
+  "result_changed_at_jst": "2026-12-25T19:48:33+09:00"
 }
