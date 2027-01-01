@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2027-01-01",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2027-01-01T21:48:28+09:00",
+  "checked_at_jst": "2027-01-01T22:08:34+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -26630,8 +26630,8 @@
       ],
       "method": "抜き",
       "trifecta_payout_yen": 5200,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2027/20270101.json",
       "source_observed_at_jst": "2027-01-01T21:28:27+09:00",
       "api_result": {
@@ -26794,7 +26794,23 @@
       "trifecta_popularity": 24,
       "exacta_popularity": 5,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20270101&jcd=24&rno=8",
-      "popularity_observed_at_jst": "2027-01-01T21:28:28+09:00"
+      "popularity_observed_at_jst": "2027-01-01T21:28:28+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20270101&jcd=24",
+      "official_html_sha256": "838e5a5e6274966d2a5bc80efd4db97eba9ea47a10182efb808ba6ebe84283f6",
+      "source_confirmed_at_jst": "2027-01-01T22:08:33+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          2,
+          3
+        ],
+        "method": "抜き",
+        "trifecta_payout_yen": 5200,
+        "exacta_payout_yen": 940,
+        "refund_boats": [],
+        "race_no": 8
+      }
     },
     {
       "venue": "大村",
@@ -26807,8 +26823,8 @@
       ],
       "method": "逃げ",
       "trifecta_payout_yen": 1600,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2027/20270101.json",
       "source_observed_at_jst": "2027-01-01T21:48:28+09:00",
       "api_result": {
@@ -26971,7 +26987,23 @@
       "trifecta_popularity": 5,
       "exacta_popularity": 2,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20270101&jcd=24&rno=9",
-      "popularity_observed_at_jst": "2027-01-01T21:48:29+09:00"
+      "popularity_observed_at_jst": "2027-01-01T21:48:29+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20270101&jcd=24",
+      "official_html_sha256": "838e5a5e6274966d2a5bc80efd4db97eba9ea47a10182efb808ba6ebe84283f6",
+      "source_confirmed_at_jst": "2027-01-01T22:08:33+09:00",
+      "official_list_evidence": {
+        "order": [
+          1,
+          2,
+          5
+        ],
+        "method": "逃げ",
+        "trifecta_payout_yen": 1600,
+        "exacta_payout_yen": 550,
+        "refund_boats": [],
+        "race_no": 9
+      }
     }
   ],
   "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
@@ -27001,5 +27033,5 @@
       "observed_at_jst": "2027-01-01T14:08:26+09:00"
     }
   ],
-  "result_changed_at_jst": "2027-01-01T21:48:33+09:00"
+  "result_changed_at_jst": "2027-01-01T22:08:35+09:00"
 }
