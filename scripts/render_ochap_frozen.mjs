@@ -97,9 +97,41 @@ const person=(d,n)=>d.boats.find(b=>b.boat===n);
 const named=(d,n)=>n+'号艇 '+person(d,n)?.name?.replaceAll(' ','');
 const roleOf=(r,n)=>r.all_six_judgment?.[n]?.role||(r.marks?.['◎']===n?'中心候補':r.attack_boat===n?'攻撃艇':'相手比較');
 function richSlit(r,d){
+ if(issueDate>='2027-01-02')return richSlitZero(r,d);
  const bs=d.boats,valid=bs.map(b=>b.course?.averageST).filter(x=>num(x)>0),ref=valid.length?valid.reduce((a,b)=>a+b,0)/valid.length:null;
  return `<svg xmlns="http://www.w3.org/2000/svg" class="slit" viewBox="0 0 640 320" role="img" aria-label="${e(r.venue_name+r.race_number+'R 過去コース平均STの相対隊形')}"><rect width="640" height="320" rx="12" fill="#edf5f4"/>${svgtext(18,25,'枠なり仮定｜過去のコース平均STによる相対比較',15)}${svgtext(470,48,'C平均 / 全体平均',12)}<path d="M350 42V287" stroke="#8caaa0" stroke-dasharray="4 4"/>${bs.map((b,i)=>{const avg=b.course?.averageST,known=num(avg)>0,x=known&&ref?350+Math.max(-.12,Math.min(.12,ref-avg))*475:350,y=75+i*38;return svgtext(14,y,b.boat+'C',14)+svgtext(50,y,b.name.replaceAll(' ',''),14)+`<g transform="translate(${x} ${y-5})" opacity="${known?1:.4}"><path d="M-25 -11H12Q23 -11 32 0Q23 11 12 11H-25Z" fill="${palette[i]}" stroke="#71887a"${known?'':' stroke-dasharray="3 3"'}/><text y="5" x="2" text-anchor="middle" font-size="15" fill="${textcol(b.boat)}">${b.boat}</text></g>`+svgtext(470,y,stfmt(avg)+' / '+stfmt(b.program?.average_start_timing),14);}).join('')}${svgtext(18,308,'右ほど過去STが早い傾向。未取得艇の前後位置は比較保留。',12)}</svg>`;
 }
+
+// 2027-01-02: reader-only slit redesign. The bow (local x=0) is the signed ST coordinate.
+function slitZeroGeometry(values){
+ const zero=405,preferredScale=650,minBow=190,maxBow=480;
+ const known=values.filter(v=>typeof v==='number'&&Number.isFinite(v));
+ const maxLate=Math.max(0,...known),maxEarly=Math.max(0,...known.map(v=>-v));
+ // Scale all six lanes equally; expand the represented range instead of clipping outliers.
+ const scale=Math.min(preferredScale,maxLate?(zero-minBow)/maxLate:Infinity,maxEarly?(maxBow-zero)/maxEarly:Infinity);
+ return {zero,scale,bow:v=>zero-v*scale};
+}
+function richSlitZero(r,d){
+ const bs=[...d.boats].sort((a,b)=>a.boat-b.boat);
+ // Preserve the M0 input convention: nonpositive historical averages are unavailable, not observed zero.
+ const avg=bs.map(b=>num(b.course?.averageST)>0&&b.course?.starts!==0?b.course.averageST:null);
+ const {zero,scale,bow}=slitZeroGeometry(avg);
+ const colors=['#f4f4f4','#303030','#e64d4d','#367bd8','#f5d329','#249b58'];
+ const tx=(x,y,t,size=16,fill='#f5f5f5',anchor='start',weight=400)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+fill+'" text-anchor="'+anchor+'" font-weight="'+weight+'">'+e(t)+'</text>';
+ const rows=bs.map((b,i)=>{
+  const y=89+i*48,fill=colors[b.boat-1],v=avg[i],n=b.boat;
+  const badge='<rect x="78" y="'+(y-16)+'" width="34" height="34" rx="8" fill="'+fill+'"/>'+tx(95,y+8,n,22,n===1||n===5?'#171717':'#fff','middle',700);
+  const boat=v===null?tx(zero-12,y+6,'位置未取得',12,'#b6b6b6','end'):
+   '<g class="slit-boat" data-st="'+v+'" data-bow-x="'+bow(v)+'" transform="translate('+bow(v)+' '+y+')"><path d="M-52 -6 H0 L-14 13 H-38 Z" fill="'+fill+'" stroke="#a2a2a2" stroke-width="1.2" stroke-linejoin="round"/><path d="M-43 -8 Q-29 -25 -16 -8 Z" fill="'+fill+'" /></g>';
+  return tx(14,y-2,n+'コース',15,'#d2d2d2')+tx(14,y+17,b.name?.replaceAll(' ',''),12,'#b6b6b6')+badge+boat+
+   tx(524,y+6,v===null?'未取得':v.toFixed(2),18,'#f5f5f5','middle')+tx(603,y+6,stfmt(b.program?.average_start_timing),18,'#f5f5f5','middle');
+ }).join('');
+ return '<svg xmlns="http://www.w3.org/2000/svg" class="slit" viewBox="0 0 640 390" role="img" aria-label="'+e(r.venue_name+r.race_number+'R 過去コース平均STの隊形・枠なり仮定')+'" font-family="system-ui,sans-serif"><rect x="0.5" y="0.5" width="639" height="389" rx="15" fill="#1c1c1c" stroke="#404040"/>'+
+  tx(16,29,'過去コース平均ST｜枠なり仮定',17,'#f5f5f5','start',700)+tx(zero,51,'0.00',13,'#e5b750','middle',700)+tx(524,51,'C平均',13,'#d5d5d5','middle')+tx(603,51,'全体平均',13,'#d5d5d5','middle')+
+  '<path d="M16 60H624" stroke="#444"/><path data-zero-x="'+zero+'" d="M'+zero+' 65V345" stroke="#e5b750" stroke-width="1.5" stroke-dasharray="5 4"/>'+rows+
+  tx(16,371,'右が早い｜点線=0.00秒｜過去平均・展示値ではない',12,'#b6b6b6')+tx(624,371,'0.01秒＝'+(scale/100).toFixed(1)+'px',10,'#b6b6b6','end')+'</svg>';
+}
+
 function rawCourse(d,b){return source?.racers?.[String(b.registration_number)]?.national_6m?.courses?.[String(b.boat)]||{};}
 function richCourseTable(d){
  const fields=[['母数',b=>b.course?.starts],['1着%',b=>b.course?.firstRate],['2着%',b=>b.course?.secondRate],['3着%',b=>b.course?.thirdRate],['2連対%',b=>rawCourse(d,b).top2_rate_pct??b.course?.top2Rate],['3連対%',b=>rawCourse(d,b).top3_rate_pct??b.course?.top3Rate],['C平均ST',b=>b.course?.averageST],['ST順位',b=>b.course?.averageSTRank]];
