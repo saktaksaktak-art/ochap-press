@@ -1,0 +1,44 @@
+name: Export Gemi reference heatmap
+
+on:
+  schedule:
+    - cron: '20 19 * * *' # 04:20 JST every day
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/export_bc_heatmap_gemi.yml'
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: ochap-gemi-reference-heatmap
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ github.token }}
+      - name: Export Gemi reference statistics
+        run: python3 scripts/export_bc_heatmap_gemi.py
+      - name: Save only the Gemi heatmap
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- data/bc-heatmap-gemi.json
+          if git diff --cached --quiet; then
+            echo "No changed counts; no commit or Pages build"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update Gemi reference heatmap'
+          git push origin HEAD:main
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
