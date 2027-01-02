@@ -35,7 +35,7 @@
   // One initialization per document even if old archives and the entry page
   // both include the reporter script.
   window.__OCHAP_GEMI_REPORTER_INITIALIZED__ = true;
-  window.__OCHAP_GEMI_REPORTER_VERSION__ = '1.2.12-no11-editorial-detail';
+  window.__OCHAP_GEMI_REPORTER_VERSION__ = '1.2.13-hide-empty-scenarios';
 
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
@@ -126,6 +126,14 @@
     return branch.winner && branch.method
       ? boatBadge(branch.winner)+' '+esc(branch.method)
       : '<span class="note">未登録</span>';
+  }
+  function hasBranchData(branch, text) {
+    return Boolean(
+      (branch.winner && branch.method) ||
+      (text && String(text).trim()) ||
+      (Array.isArray(branch.order_2nd) && branch.order_2nd.length) ||
+      (Array.isArray(branch.order_3rd) && branch.order_3rd.length)
+    );
   }
   function completeTurnBranch(branch, entryOrder, slitCourses) {
     const valid = n => /^[1-6]$/.test(String(n));
@@ -535,6 +543,7 @@
     const escBranch = editorialBranch(diag.escape_branch || {});
     const colBranch = editorialBranch(diag.collapse_branch || {});
     const entryOrder = diag.entry_order;
+    const showScenarioGrid = hasBranchData(escBranch, scenario.escape || escBranch.caption) || hasBranchData(colBranch, scenario.collapse || colBranch.caption);
 
     const pause1MTurnDiagrams = Boolean(
       (issueDate && issueDate >= '2026-11-09') ||
@@ -596,7 +605,7 @@
         </div>`}
         <p class="lead">${esc(rec.reason || '解説未登録')}</p>
         ${rec.first_mark ? `<p>${esc(rec.first_mark)}</p>` : ''}
-        <div class="grid">
+        ${showScenarioGrid ? `<div class="grid">
           <div class="panel">
             <h3>①逃げ成立｜予想決まり手：${branchMethod(escBranch)}</h3>
             <p>${esc(scenario.escape || escBranch.caption || '未登録')}</p>
@@ -609,7 +618,7 @@
             <p>2着：${renderRankChain(colBranch.order_2nd || colBranch.order2)}</p>
             <p>3着：${renderRankChain(colBranch.order_3rd || colBranch.order3)}</p>
           </div>
-        </div>
+        </div>` : ''}
       </section>
 
       <section class="section">
