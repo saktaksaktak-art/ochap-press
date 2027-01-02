@@ -26,6 +26,39 @@ def read(path):
     return gzip.decompress(base64.b64decode(raw)) if path.suffix == '.txt' else raw
 
 
+def load_audit_bytes(root, receipt):
+    """Read legacy v2 audit sidecar or reconstruct it from a verified reference.v1 sidecar."""
+    path = root / receipt['editorial_data']
+    raw = path.read_bytes()
+    if path.suffix == '.txt':
+        return gzip.decompress(base64.b64decode(raw))
+    ref = json.loads(raw)
+    assert ref.get('schema') == 'ochap.editorial-audit-reference.v1', 'Unknown audit sidecar schema'
+    if 'editorial_reference_sha256' in receipt:
+        assert hashlib.sha256(raw).hexdigest() == receipt['editorial_reference_sha256']
+    archive_raw = (root / ref['archive_path']).read_bytes()
+    blob_sha1 = hashlib.sha1(f"blob {len(archive_raw)}\0".encode() + archive_raw).hexdigest()
+    assert blob_sha1 == ref['archive_blob_sha1'], 'Archive Git blob SHA-1 mismatch'
+    assert hashlib.sha256(archive_raw).hexdigest() == ref['archive_raw_sha256'], 'Archive raw SHA-256 mismatch'
+    html = gzip.decompress(base64.b64decode(archive_raw))
+    assert hashlib.sha256(html).hexdigest() == ref['html_sha256'], 'Decoded HTML SHA-256 mismatch'
+    reader_raw, reader_data = payload(html)
+    assert hashlib.sha256(reader_raw).hexdigest() == ref['reader_payload_sha256'], 'Reader payload SHA-256 mismatch'
+    assert reader_data['schema'] == 'ochap.editorial-fragments.v2' and reader_data['date'] == ref['date']
+    reconstructed_obj = {
+        'schema': 'ochap.editorial-fragments.v2',
+        'date': ref['date'],
+        'forecast_sha256': ref['forecast_sha256'],
+        'fragments': reader_data['fragments'],
+    }
+    if 'forecast_segments' in ref:
+        reconstructed_obj['forecast_segments'] = ref['forecast_segments']
+    reconstructed = json.dumps(reconstructed_obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    assert len(reconstructed) == ref['legacy_audit_bytes'], 'Reconstructed audit byte length mismatch'
+    assert hashlib.sha256(reconstructed).hexdigest() == ref['legacy_audit_sha256'], 'Reconstructed audit SHA-256 mismatch'
+    return reconstructed
+
+
 def payload(html):
     packed = PAYLOAD.search(html)
     assert packed, 'Missing embedded editorial data'
@@ -256,12 +289,16 @@ def renderer_test(date='2026-11-17'):
         assert '当地想定C' not in reader_text
         assert frozen_at.encode() not in html
         receipt = json.loads((root/f'data/issue-source-{date}.json').read_bytes())
-        audit_bytes = read(root/receipt['editorial_data'])
+        audit_bytes = load_audit_bytes(root, receipt)
         assert receipt['forecast_sha256'] == json.loads(audit_bytes)['forecast_sha256'] == original_sha
         assert receipt['forecast_frozen_at_jst'] == frozen_at
         assert receipt['reporters']['ocha']['input_sha256'] == input_sha
         assert receipt['editorial_data_sha256'] == hashlib.sha256(audit_bytes).hexdigest()
         assert receipt['html_sha256'] == hashlib.sha256(html).hexdigest()
+        if date >= '2027-01-03':
+            assert receipt['editorial_data'].endswith('.ref.json')
+            assert receipt['editorial_data_format'] == 'reference.v1'
+            assert 'editorial_reference_sha256' in receipt
         subprocess.run(['node',str(renderer)],env=dict(env,OCHAP_PDFS_READY='1'),check=True,capture_output=True)
         assert (root/f'archives/{date}.html').read_bytes().count(b'.pdf"') == 3
     print('PASS: future renderer, valid PDF links, and untouched SHA/frozen-at audit chain')
