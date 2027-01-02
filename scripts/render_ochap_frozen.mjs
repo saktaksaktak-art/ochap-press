@@ -175,16 +175,44 @@ html=html.replace(/<article\s[^>]*>[\s\S]*?<\/article>/g,card=>{
 // The companion JSON retains ingest/BC provenance. Only the reader projection is embedded.
 const richBytes=Buffer.from(JSON.stringify({schema:'ochap.editorial-fragments.v2',date:issueDate,fragments:richFragments}));
 const auditRichBytes=Buffer.from(JSON.stringify({schema:'ochap.editorial-fragments.v2',date:issueDate,forecast_sha256:predictionSHA,fragments:richFragments}));
-const richSHA=crypto.createHash('sha256').update(auditRichBytes).digest('hex'),richDataFile='data/editorial/'+issueDate+'-'+richSHA.slice(0,12)+'.json.gz.b64.txt';
-fs.mkdirSync(root+'data/editorial',{recursive:true});fs.writeFileSync(root+richDataFile,zlib.gzipSync(auditRichBytes).toString('base64'));
+const richSHA=crypto.createHash('sha256').update(auditRichBytes).digest('hex');
 const richLoader=`(()=>{let pending;const load=()=>pending||(pending=Promise.resolve().then(async()=>{const s=document.getElementById('ochap-rich-payload').textContent.trim(),b=Uint8Array.from(atob(s),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text());}).catch(e=>{pending=null;throw e}));async function fill(el){if(el.dataset.richLoaded||!el.open||el.closest('article')?.hidden)return;el.dataset.richLoaded='loading';try{const d=await load();const fragment=d.fragments?.[el.dataset.richKey];if(d.schema!=='ochap.editorial-fragments.v2'||d.date!=='${issueDate}'||typeof fragment!=='string')throw Error('詳報が不正です');el.querySelector('.rich-fragment').innerHTML=fragment;el.dataset.richLoaded='true';}catch(e){delete el.dataset.richLoaded;el.querySelector('.rich-fragment').textContent='詳細を取得できませんでした。閉じて開くと再試行します。';}}const hydrate=()=>document.querySelectorAll('details[open][data-rich-key]').forEach(fill);document.addEventListener('toggle',e=>{if(e.target.matches('details[data-rich-key]'))fill(e.target)},true);let queued=false;new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;hydrate()})}}).observe(document.getElementById('cards'),{subtree:true,attributes:true,attributeFilter:['hidden']});hydrate();})();`;
 html=html.replace('</body>','<script id="ochap-rich-payload" type="application/octet-stream">'+zlib.gzipSync(richBytes).toString('base64')+'</script><script>'+richLoader+'</script></body>');
 
 const out=root+'archives/'+issueDate+'.html';fs.writeFileSync(out,html);
+const archivePath='archives/'+issueDate+'.html.gz.b64.txt';
+const archiveBytes=Buffer.from(zlib.gzipSync(html).toString('base64'));
+fs.writeFileSync(root+archivePath,archiveBytes);
+const gitBlobSha1=buf=>crypto.createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+const useAuditRef=issueDate>='2027-01-03'&&process.env.OCHAP_LEGACY_AUDIT_SIDECAR!=='1';
+fs.mkdirSync(root+'data/editorial',{recursive:true});
+let richDataFile,referenceMeta={};
+if(useAuditRef){
+ const refObj={
+  schema:'ochap.editorial-audit-reference.v1',
+  date:issueDate,
+  forecast_sha256:predictionSHA,
+  editorial_fragments:Object.keys(richFragments).length,
+  legacy_audit_sha256:richSHA,
+  legacy_audit_bytes:auditRichBytes.length,
+  archive_path:archivePath,
+  archive_blob_sha1:gitBlobSha1(archiveBytes),
+  archive_raw_sha256:crypto.createHash('sha256').update(archiveBytes).digest('hex'),
+  html_sha256:crypto.createHash('sha256').update(html).digest('hex'),
+  reader_payload_sha256:crypto.createHash('sha256').update(richBytes).digest('hex')
+ };
+ const refBytes=Buffer.from(JSON.stringify(refObj,null,2)+'\n');
+ const refSHA=crypto.createHash('sha256').update(refBytes).digest('hex');
+ richDataFile='data/editorial/'+issueDate+'-'+richSHA.slice(0,12)+'.ref.json';
+ fs.writeFileSync(root+richDataFile,refBytes);
+ referenceMeta={editorial_data_format:'reference.v1',editorial_reference_sha256:refSHA};
+}else{
+ richDataFile='data/editorial/'+issueDate+'-'+richSHA.slice(0,12)+'.json.gz.b64.txt';
+ fs.writeFileSync(root+richDataFile,zlib.gzipSync(auditRichBytes).toString('base64'));
+}
 const manifestPath=root+'data/issue-index.json',manifest=JSON.parse(fs.readFileSync(manifestPath));
-fs.writeFileSync(root+'archives/'+issueDate+'.html.gz.b64.txt',zlib.gzipSync(html).toString('base64'));
 const previousEntry=manifest.issues.find(x=>x.date===issueDate)||{};
-const entry={...previousEntry,date:issueDate,path:'archives/'+issueDate+'.html.gz.b64.txt',compression:'base64gzip',gemi_tabs:previousEntry.gemi_tabs||false,editorial_data:richDataFile,editorial_data_sha256:richSHA,editorial_fragments:Object.keys(richFragments).length,edition_status:'ocha_forecast_with_separate_postdeadline_reference',venues:venueCount,races:raceCount,forecast_frozen_at_jst:pred.frozen_at_jst,publication_timing_checked_at:publicationAt,forecast_sha256:predictionSHA,formal_bc_eligible:false,reporters:{ocha:{frozen_at_jst:pred.frozen_at_jst,input_sha256:pred.shared_input_sha256}},post_deadline_reference_races:pred.races.filter(r=>late(r)).map(r=>r.race_id),diagrams,diagram_policy:'slit-only.v1',turn_diagrams:turnDiagrams};
+const entry={...previousEntry,date:issueDate,path:archivePath,compression:'base64gzip',gemi_tabs:previousEntry.gemi_tabs||false,editorial_data:richDataFile,editorial_data_sha256:richSHA,editorial_fragments:Object.keys(richFragments).length,...referenceMeta,edition_status:'ocha_forecast_with_separate_postdeadline_reference',venues:venueCount,races:raceCount,forecast_frozen_at_jst:pred.frozen_at_jst,publication_timing_checked_at:publicationAt,forecast_sha256:predictionSHA,formal_bc_eligible:false,reporters:{ocha:{frozen_at_jst:pred.frozen_at_jst,input_sha256:pred.shared_input_sha256}},post_deadline_reference_races:pred.races.filter(r=>late(r)).map(r=>r.race_id),diagrams,diagram_policy:'slit-only.v1',turn_diagrams:turnDiagrams};
 manifest.default_date=entry.date;manifest.issues=[entry,...manifest.issues.filter(x=>x.date!==entry.date)];fs.writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');
 const metaPath=root+'data/issue-source-'+issueDate+'.json';const prev=fs.existsSync(metaPath)?JSON.parse(fs.readFileSync(metaPath)):{};
 const meta={...prev,...entry,forecast_drive_id:process.env.OCHAP_PREDICTION_DRIVE_ID||null,shared_input_drive_id:pred.shared_input_drive_id,prepared_at_jst:new Date().toISOString(),html_sha256:crypto.createHash('sha256').update(html).digest('hex'),model:pred.model};fs.writeFileSync(metaPath,JSON.stringify(meta,null,2)+'\n');
