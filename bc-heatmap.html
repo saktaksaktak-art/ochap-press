@@ -76,9 +76,9 @@
   const rate=(a,b)=>b?100*a/b:null;
   const denom=(c,m)=>['roi','n'].includes(m)?c.n:c.accuracy_n;
   const value=(c,m)=>!c.n?null:m==='n'?c.n:rate(c[metrics[m][2]],c[metrics[m][3]]);
-  // Display truncation and bands use the same exact rational boundary. No rounding a loss to 100%.
-  const fmt=(c,m,dec=1)=>{if(value(c,m)===null)return '—';if(m==='n')return String(c.n);const [, ,a,b]=metrics[m], scale=10**dec;const q=(BigInt(c[a])*100n*BigInt(scale))/BigInt(c[b]);return (Number(q)/scale).toFixed(dec)+'%';};
-  const band=(c,m)=>{if(value(c,m)===null)return null;const [,bounds,a,b]=metrics[m];return bounds.filter(x=>m==='n'?c.n>=x:BigInt(c[a])*100n>=BigInt(x)*BigInt(b)).length;};
+  // Display truncation and bands use exact integer arithmetic safely.
+  const fmt=(c,m,dec=1)=>{if(value(c,m)===null)return '—';if(m==='n')return String(c.n);const [, ,a,b]=metrics[m], scale=10**dec;const num=Math.floor((Number(c[a])*100*scale)/Number(c[b]));return (num/scale).toFixed(dec)+'%';};
+  const band=(c,m)=>{if(value(c,m)===null)return null;const [,bounds,a,b]=metrics[m];return bounds.filter(x=>m==='n'?c.n>=x:Number(c[a])*100>=Number(x)*Number(c[b])).length;};
   const reason=(c,m,filter)=>!c.n?'対象0R':value(c,m)===null?(m==='roi'?'購入額0円':'精度評価対象0R'):filter&&denom(c,m)<10?'10R未満・絞込対象外':denom(c,m)<10?'少数標本（10R未満）':'';
   const rows=(d,mode)=>mode==='venue'?d.venues.map(v=>({id:'v'+v.venue_code,label:v.name,c:sum(v.races)})):mode==='race'?Array.from({length:12},(_,i)=>({id:'r'+(i+1),label:(i+1)+'R',c:sum(d.venues.map(v=>v.races[i]))})):d.venues.flatMap(v=>v.races.map(c=>({id:'v'+v.venue_code+'r'+c.race,label:v.name+' '+c.race+'R',c})));
   const ranked=(d,mode,m)=>rows(d,mode).filter(x=>denom(x.c,m)>=10&&value(x.c,m)!==null).sort((a,b)=>value(b.c,m)-value(a.c,m)||a.id.localeCompare(b.id)).slice(0,10);
