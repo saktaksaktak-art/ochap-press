@@ -13,7 +13,7 @@ check() {
   fi
 }
 check "index.html" "7b36242afd86c113dca56f935296be1f46a485b9" # 2026-12-22 owner-approved limited morning edition notice only
-check "scripts/render_ochap_frozen.mjs" "ff2ee5d3978709c4bb9da1abe8b68f0ce6e531e8" # 2027-01-02 Plan 1-A lazy-load 01/02 details tables via richFragments
+check "scripts/render_ochap_frozen.mjs" "33c4e178f79ac39da212a40c3165301c0bc89be6" # 2027-01-02 UI improvements for forecast tab (scroll nav, deadline sort, session filter, always-on result overlay)
 check "scripts/reader_methods.mjs" "550fbbc2d2c98940fdc3fba18099d12e2e226929" # 2026-12-15 director-approved provider grade contract; historical scopes preserved
 check "assets/reader-table-layout.css" "f356605d39c7d03c189829a8bd148a6625932d66"
 check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
