@@ -323,3 +323,36 @@ test('slit: Jan 2+ SVG follows coordinates and never plots unobserved historical
   assert.match(legacy,/viewBox="0 0 640 320"/);
   assert.doesNotMatch(legacy,/data-zero-x=|data-bow-x=/);
 });
+
+test('slit: Jan 3+ uses exactly 1.5x spacing without changing zero, historical display or clipping',async()=>{
+  const old=await slitFunctions('2027-01-02');
+  const next=await slitFunctions('2027-01-03');
+  const r={venue_name:'試験場',race_number:1};
+  const values=[.12,.16,.14,.20,.17,.19];
+  const d={boats:values.map((v,i)=>({boat:i+1,name:'試験 '+(i+1),
+    course:{averageST:v,starts:15},program:{average_start_timing:.15}}))};
+  const before=JSON.stringify(d);
+  const a=old.slitZeroGeometry(values),b=next.slitZeroGeometry(values);
+  assert.equal(a.scale,650);
+  assert.equal(b.scale,975);
+  assert.equal(b.scale/a.scale,1.5);
+  assert.equal(a.zero,405);
+  assert.equal(b.zero,a.zero);
+  assert.equal(b.bow(0),405);
+  assert.ok(Math.abs(b.bow(.12)-b.bow(.13)-9.75)<1e-9);
+  const oldSvg=old.richSlit(r,d),newSvg=next.richSlit(r,d);
+  assert.match(oldSvg,/0\.01秒＝6\.5px/);
+  assert.match(newSvg,/0\.01秒＝9\.8px/);
+  const positions=svg=>[...svg.matchAll(/data-st="([^"]+)" data-bow-x="([^"]+)"/g)].map(m=>[Number(m[1]),Number(m[2])]);
+  const x=positions(oldSvg),y=positions(newSvg);
+  assert.deepEqual(x.map(v=>v[0]),values);
+  assert.deepEqual(y.map(v=>v[0]),values);
+  for(let i=0;i<x.length;i++)assert.ok(Math.abs((405-y[i][1])-(405-x[i][1])*1.5)<1e-9);
+  for(const v of [.35,-.31]){
+    const g=next.slitZeroGeometry([0,v,.12,null]);
+    assert.ok(g.scale>0&&g.scale<=975);
+    assert.ok(g.bow(v)>=190-1e-9&&g.bow(v)<=480+1e-9);
+    assert.equal(g.bow(0),405);
+  }
+  assert.equal(JSON.stringify(d),before);
+});
