@@ -31,10 +31,11 @@
   - 見た目（列幅 `12%/17%/16%/16%/17%/22%`）
   - STスリット図 1.5倍表示（`slitZeroGeometry` にて `preferredScale=issueDate>='2027-01-03'?975:650` を確認済み）
 
-## 3. PR #98（予想タブ UI 改善：横スクロール・締切順ソート・結果常時オーバーレイ）
+## 3. PR #98（予想タブ UI 改善：横スクロール・締切順ソート・結果常時オーバーレイ・完了・`main` マージ済み）
 - **目的**: 予想タブ（`scripts/render_ochap_frozen.mjs`）のみのスマホ操作性・検索性改善。既存デザイン・列幅・`<details open>`・遅延展開・STスリット図1.5倍表示は完全維持。
 - **ブランチ**: `feat/ui-scroll-deadline-sort`
 - **PR URL**: https://github.com/saktaksaktak-art/ochap-press/pull/98
+- **マージコミット SHA**: `4bd17ddbce30eb61e874841d63ad40ef7eeaad38`（Squash マージ）
 - **実装コミット**: `46bbea692bac9179c0dadd7a0a677309e3938945`
 - **主な変更内容**:
   - スマホ幅（600px以下）で `.venue-links` / `.race-links` を 1行横スクロール化（スクロールバー非表示＋右端に次のチップが覗く余白設計）
@@ -44,10 +45,21 @@
   - 凍結 HTML 原本を書き換えず、`#ochap-results-data` JSON をクライアント側 JS で常時オーバーレイ表示（オン固定）
 - **CIログで確定した新 SHA-1**:
   - `scripts/render_ochap_frozen.mjs`: `ff2ee5d3978709c4bb9da1abe8b68f0ce6e531e8` → `33c4e178f79ac39da212a40c3165301c0bc89be6`
-- **初回 CI**: `verify-reporter-labels` → SHA-1 不一致のみ検出（Actions Run #53278284854）
+- **CI**: `verify-reporter-labels` → **`success`**（Actions Run #53278391060）
 
-## 4. 4つの修繕提案の消化状況
+## 4. PR #99（おちゃっぴー実施：遅延コース監査修繕 & 1/3 STスリット図1.5倍回帰テスト・完了・`main` マージ済み）
+- **目的**: PR #97 後の `scripts/check_public_editorial.py` における遅延展開コース表の監査修繕と、2027-01-03 以降の ST スリット図 1.5倍表示（`preferredScale=975`）の回帰検証追加。
+- **ブランチ**: `fix/lazy-course-audit-20270102`
+- **PR URL**: https://github.com/saktaksaktak-art/ochap-press/pull/99
+- **マージ日時**: `2027-01-02T11:05:02Z`（20:05 JST）
+- **変更ファイル**: `scripts/check_public_editorial.py` のみ（UIロック・レンダラー・凍結アーカイブ・正式BC等は無変更）
+
+## 5. HTML二重持ち解消（おちゃっぴー検証ブランチ・引き継ぎ対象）
+- **ブランチ**: `research/editorial-payload-dedup-20270102`（SHA: `1ba2dfa749bcc534bb7d496637dc87019d6f1f9a`）
+- **状況**: 検証ブランチで試作・検収済み（対象部分 99.34% 削減・アーカイブ＋監査合計 約27% 削減、SHA-256 完全一致・回帰試験6件合格）。本番 `main` への反映は過去号不変・新規発行分のみ適用を条件に Gemi 兄側で引き継ぎ確認中。
+
+## 6. 4つの修繕提案の消化状況
 1. **スマホでのDOMの重さ**: 案 1-A を PR #97 で実装・マージ完了（`01`/`02` 遅延展開）
-2. **HTML本文と埋め込みデータの二重持ち**: `docs/design-dom-weight.md` に設計案を記録（将来課題）
+2. **HTML本文と埋め込みデータの二重持ち**: `research/editorial-payload-dedup-20270102` で検証完了・本番適用準備中
 3. **インライン `style=` 720件のCSS移行**: PR #96 で `main` マージ完了
-4. **STスリット図 1.5倍表示（2027-01-03〜）**: 実装済みを確認
+4. **STスリット図 1.5倍表示（2027-01-03〜）**: 実装済み・PR #99 で回帰テスト追加完了
