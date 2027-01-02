@@ -413,7 +413,7 @@ def evaluate_single_race(
     is_escape_main = upset_margin < 2.2
 
     # 4. Rank 2nd and 3rd place candidates independently for Escape branch (Phase 2 Item 9)
-    escape_2nd_scores: List[Tuple[str, float, str]] = []
+    escape_2nd_scores: List[Tuple[str, float, float]] = []
     for bno, p in profiles.items():
         if bno == p1["boat"]:
             continue
@@ -784,6 +784,48 @@ def evaluate_single_race(
             "reason": navi_reason_short,
         },
         "st_predictions": st_predictions,
+        "diagrams": {
+            "entry_order": entry_order,
+            "pause_1m_turn_svg": True,
+            "escape_branch": {
+                "winner": int(p1["boat"]),
+                "method": "逃げ",
+                "order_2nd": [int(esc_b2), int(esc_b3)],
+                "order_3rd": [int(esc_third_1), int(esc_third_2)],
+                "caption": escape_text,
+            },
+            "collapse_branch": {
+                "winner": int(atk_bno),
+                "method": atk_method,
+                "order_2nd": [int(col_b2), int(col_b3)],
+                "order_3rd": [int(col_third_2)],
+                "caption": collapse_text,
+            },
+            "reverse_summary": {
+                "axis": reverse_axis_str,
+                "head": int(rev_head),
+                "method": "逃げ" if not is_escape_main else atk_method,
+            },
+            "navi_summary": {
+                "head": int(m_main) if navi_status == "recommended" else None,
+                "method": predicted_method if navi_status == "recommended" else "",
+            },
+            "slit_courses": [
+                {
+                    "boat": int(db["boat"]),
+                    "course": db["course"],
+                    "name": db["name"],
+                    "class": profiles[db["boat"]]["class"],
+                    "c_st": f"{profiles[db['boat']]['course_st']:.2f}" if profiles[db["boat"]]["course_st"] is not None else "未取得",
+                    "off_st": f"{profiles[db['boat']]['official_st']:.2f}" if profiles[db["boat"]]["official_st"] is not None else "未取得",
+                    "st_rank": next((i + 1 for i, x in enumerate(st_Known_sorted) if x["boat"] == db["boat"]), "—"),
+                    "f_count": profiles[db["boat"]]["f_count"] if profiles[db["boat"]]["f_count"] is not None else "?",
+                    "label": db["motivation_label"],
+                    "offset_px": round(db["slit_offset_m"] * 5.0, 1),
+                }
+                for db in diagram_boats
+            ],
+        },
         "diagram_spec": {
             "generator": "gemi-independent-svg-v1.1",
             "chatgpt_diagram_reused": False,
