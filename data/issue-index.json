@@ -7,12 +7,12 @@
       "path": "archives/2027-01-02.html.gz.b64.txt",
       "compression": "base64gzip",
       "gemi_tabs": false,
-      "editorial_data": "data/editorial/2027-01-02-2994174f5dc9.json.gz.b64.txt",
-      "editorial_data_sha256": "2994174f5dc98e75deb6e10140d8032d917908fd2980aff3ba3bf7125eb2a255",
-      "editorial_fragments": 216,
+      "editorial_data": "data/editorial/2027-01-02-06bf17dec76f.json.gz.b64.txt",
+      "editorial_data_sha256": "06bf17dec76f379b64e6eb63a0338a56a0765389a2f70eeafa0811bc9ca37ab1",
+      "editorial_fragments": 240,
       "edition_status": "ocha_forecast_with_separate_postdeadline_reference",
-      "venues": 9,
-      "races": 108,
+      "venues": 10,
+      "races": 120,
       "forecast_frozen_at_jst": "2027-01-02T07:10:40.661242+09:00",
       "publication_timing_checked_at": "2027-01-01T22:10:55.688Z",
       "forecast_sha256": "2cf3bdeaf09c3b629074cd53ee6ad487fc6b523bc90746d02c4beff3923102c4",
@@ -26,7 +26,26 @@
       "post_deadline_reference_races": [],
       "diagrams": true,
       "diagram_policy": "slit-only.v1",
-      "turn_diagrams": false
+      "turn_diagrams": false,
+      "forecast_segments": [
+        {
+          "races": 108,
+          "forecast_sha256": "2cf3bdeaf09c3b629074cd53ee6ad487fc6b523bc90746d02c4beff3923102c4",
+          "input_sha256": "d1674939ea5ba9b6594d78da2d253201eeed766bc95303dd9645bd99bb0e3131",
+          "frozen_at_jst": "2027-01-02T07:10:40.661242+09:00"
+        },
+        {
+          "venue_number": 24,
+          "races": 12,
+          "forecast_sha256": "6e0a85aa64bfab9a79f071fdca2afaea21d6c72d15b4d2fd6ac17f043dc90430",
+          "input_sha256": "07895ac0963c21ff7371e54ae33a3715a5deb3915d685ba0b1b5c9eb11eaf4ab",
+          "effective_input_sha256": "ed6945af600ffa2e56f9984c83e7f4da609ebfd2458fcd46e5c7d3545146051e",
+          "first_saved_at_jst": "2027-01-02T10:14:28+09:00",
+          "publication_timing_checked_at": "2027-01-02T10:16:50.954030+09:00"
+        }
+      ],
+      "forecast_sha256_scope": "base_108_races_only; continuation listed in forecast_segments",
+      "last_continuation_checked_at_jst": "2027-01-02T10:16:50.954030+09:00"
     },
     {
       "date": "2027-01-01",
