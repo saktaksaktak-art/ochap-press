@@ -33,13 +33,19 @@ def payload(html):
     return raw, json.loads(raw)
 
 
-def validate(html, date, kinds=('st', 'notes')):
+def validate(html, date, kinds=None):
     raw, data = payload(html)
     assert set(data) == {'schema', 'date', 'fragments'}, 'Unexpected reader metadata'
     assert data['schema'] == 'ochap.editorial-fragments.v2' and data['date'] == date
     assert not (leak := FORBIDDEN.search(PAYLOAD.sub(b'', html).decode())), leak
     assert not (leak := FORBIDDEN.search(raw.decode())), leak
     ids = re.findall(rb'<article\b[^>]*\bid="(v\d+-r\d+)"', html)
+    if kinds is None:
+        # Accept legacy two-fragment reader editions and the approved four-fragment
+        # renderer; a partially migrated edition must still fail the exact-key checks.
+        kinds = ('program', 'course', 'st', 'notes') if any(
+            key.endswith((':program', ':course')) for key in data['fragments']
+        ) else ('st', 'notes')
     keys = [rid.decode() + ':' + kind for rid in ids for kind in kinds]
     assert ids and len(ids) == len(set(ids))
     assert set(keys) == set(data['fragments'])
@@ -79,13 +85,24 @@ def course_method_audit(html):
         return "observed_or_partial" if observed else "all_missing"
     result = {"schema":"ochap.press.course-method-coverage.v1","scope":"rendered_html_only",
               "races":0,"grade_races":0,"unclassified_races":0,"anomalies":[]}
+    fragments = None
     for rid, article in re.findall(r'<article\b[^>]*\bid="(v\d+-r\d+)"[^>]*>(.*?)</article>', text, re.S):
         result["races"] += 1
-        section = re.search(r"<details\b[^>]*><summary>02[^<]*決まり手</summary>(.*?)</details>",article,re.S)
+        section = re.search(r"<details\b([^>]*)><summary>02[^<]*決まり手</summary>(.*?)</details>",article,re.S)
         if not section:
             result["unclassified_races"] += 1
             continue
-        section = section[1]
+        attrs, section = section.groups()
+        lazy_key = re.search(r'\bdata-rich-key="([^"]+)"', attrs)
+        if lazy_key:
+            if fragments is None:
+                _, data = payload(html)
+                assert data['schema'] == 'ochap.editorial-fragments.v2'
+                fragments = data['fragments']
+            expected_key = rid + ':course'
+            assert lazy_key[1] == expected_key, 'Course fragment bound to wrong race'
+            section = fragments[expected_key]
+            assert isinstance(section, str), 'Invalid course fragment'
         grade = "SG/G1コース成績" in section or "全国SG・G1のみ・直近" in section
         if grade:
             result["grade_races"] += 1
@@ -147,7 +164,23 @@ def course_method_audit_test():
     assert course_method_audit(html(g))["anomalies"][0]["tables"]["national_course"]=="absent"
     assert course_method_audit(html(g))["anomalies"][0]["tables"]["national_method"]=="absent"
     assert course_method_audit(html(n+g.replace("未取得","0走")))["anomalies"]==[]
-    print("PASS: scope coverage audit separates absent, missing, zero, and unclassified")
+    def lazy(section):
+        packed = base64.b64encode(gzip.compress(json.dumps({
+            "schema": "ochap.editorial-fragments.v2", "date": "2027-01-03",
+            "fragments": {"v24-r1:course": section}
+        }).encode()))
+        return html("placeholder").replace(
+            b"<details>", b'<details data-rich-key="v24-r1:course">'
+        ) + b'<script id="ochap-rich-payload">' + packed + b'</script>'
+    for section in (n, n+g, g, n+g.replace("未取得","0走")):
+        assert course_method_audit(lazy(section)) == course_method_audit(html(section))
+    try:
+        course_method_audit(lazy(n).replace(b'data-rich-key="v24-r1:course"', b'data-rich-key="v23-r1:course"'))
+    except AssertionError as exc:
+        assert 'wrong race' in str(exc)
+    else:
+        raise AssertionError("Incorrect course binding was accepted")
+    print("PASS: inline and lazy scope coverage audit separates absent, missing, zero, and unclassified")
 
 def archive_test():
     day = '2026-11-16'
@@ -169,8 +202,7 @@ def archive_test():
     print(f'PASS: 120 untouched forecasts, 240 reader fragments, {len(old_raw):,} -> {len(new_raw):,} bytes')
 
 
-def renderer_test():
-    date = '2026-11-17'
+def renderer_test(date='2026-11-17'):
     boat = lambda n: {'boat':n,'name':f'選手{n}', 'registration_number':4000+n,
         'program':{'average_start_timing':0.16}, 'st_metrics':{},
         'course':{'starts':10,'firstRate':10,'secondRate':20,'thirdRate':30,'top2Rate':30,'top3Rate':60,'averageST':0.16},
@@ -206,7 +238,17 @@ def renderer_test():
         subprocess.run(['node',str(renderer),'--diagrams'],env=env,check=True,capture_output=True)
         html = (root/f'archives/{date}.html').read_bytes()
         _, data = validate(html, date, kinds=('program', 'course', 'st', 'notes'))
-        assert b'<footer>' not in html and b'<svg ' in data['fragments']['v18-r1:st'].encode()
+        assert validate(html, date)[1] == data
+        assert course_method_audit(html)['unclassified_races'] == 0
+        st = data['fragments']['v18-r1:st']
+        assert b'<footer>' not in html and '<svg ' in st
+        if date >= "2027-01-02":
+            zero = float(re.search(r'data-zero-x="([^"]+)"', st)[1])
+            boats = re.findall(r'data-st="([^"]+)" data-bow-x="([^"]+)"', st)
+            expected_scale = 975 if date >= '2027-01-03' else 650
+            assert len(boats) == 6 and zero == 405
+            assert all(abs(float(bow) - (zero - float(value)*expected_scale)) < 1e-8
+                       for value, bow in boats), 'Incorrect reader-only ST slit scale'
         assert '<td class="rank1">30<small>1位</small>' in data['fragments']['v18-r1:course']
         # 2026-12-02: local course data is retired even when supplied upstream.
         reader_text = html.decode() + ''.join(data['fragments'].values())
@@ -237,6 +279,8 @@ if __name__ == '__main__':
     else:
         archive_test()
         renderer_test()
+        renderer_test('2027-01-02')
+        renderer_test('2027-01-03')
         course_method_audit_test()
         index = json.loads((ROOT/'data/issue-index.json').read_bytes())
         issue = next((i for i in index['issues'] if i['date'] == index.get('default_date')), None)
