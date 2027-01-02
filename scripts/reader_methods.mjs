@@ -214,7 +214,7 @@ export function renderReaderMethods(race, issueDate, baseline, badge, months=dis
   }).join('') ?? '<tr><th scope="row">全国<wbr>平均</th><td class="method-muted" colspan="5">未取得</td></tr>';
   const options = Array.from({length:6},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'コース</option>').join('');
   return '<div class="ochap-method-section"><table class="ochap-method-table"><colgroup>'+
-    [12,17,16,16,17,22].map(n=>'<col style="width:'+n+'%">').join('')+
+    '<col>'.repeat(6)+
     '</colgroup><thead><tr>'+['艇/C','母数','逃げ／逃し','差し','まくり','まくり差し'].map(h=>'<th scope="col">'+h+'</th>').join('')+
     '</tr></thead><tbody>'+rowHtml+'</tbody><tfoot>'+foot+'</tfoot></table>'+
     (grouping?'<p class="ochap-method-controls"><label>全国平均の比較コース <select data-ochap-baseline-picker>'+options+'</select></label></p>':'')+
