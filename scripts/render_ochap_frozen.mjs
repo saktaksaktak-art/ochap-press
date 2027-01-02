@@ -165,10 +165,11 @@ html=html.replace(/(<article[^>]*data-venue="(\d+)")/g,(match,prefix,v)=>session
 const richFragments={};
 html=html.replace(/<article\s[^>]*>[\s\S]*?<\/article>/g,card=>{
  const id=card.match(/\bid="([^"]+)"/)[1];
- return card.replace(/<details\b[^>]*>\s*<summary>(03 ST詳細・スリット隊形|04 解説詳報[^<]*)<\/summary>[\s\S]*?<\/details>/g,(block,title)=>{
-  const kind=title.startsWith('03')?'st':'notes',key=id+':'+kind;
+ return card.replace(/<details\b[^>]*>\s*<summary>(01 出走表|02 [^<]*|03 ST詳細・スリット隊形|04 解説詳報[^<]*)<\/summary>[\s\S]*?<\/details>/g,(block,title)=>{
+  const kind=title.startsWith('01')?'program':title.startsWith('02')?'course':title.startsWith('03')?'st':'notes',key=id+':'+kind;
+  const openAttr=/^<details\b[^>]*\bopen\b/.test(block)?' open':'';
   richFragments[key]=block.replace(/^<details\b[^>]*>\s*<summary>[^<]*<\/summary>/,'').replace(/<\/details>$/,'');
-  return `<details open data-rich-key="${key}"><summary>${title}</summary><div class="rich-fragment">詳細を読み込み中…</div></details>`;
+  return `<details${openAttr} data-rich-key="${key}"><summary>${title}</summary><div class="rich-fragment">詳細を読み込み中…</div></details>`;
  });
 });
 // The companion JSON retains ingest/BC provenance. Only the reader projection is embedded.
