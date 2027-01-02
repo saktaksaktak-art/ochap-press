@@ -104,7 +104,8 @@ function richSlit(r,d){
 
 // 2027-01-02: reader-only slit redesign. The bow (local x=0) is the signed ST coordinate.
 function slitZeroGeometry(values){
- const zero=405,preferredScale=650,minBow=190,maxBow=480;
+ // Reader-only magnification from Jan 3; preserve previously issued geometry.
+ const zero=405,preferredScale=issueDate>='2027-01-03'?975:650,minBow=190,maxBow=480;
  const known=values.filter(v=>typeof v==='number'&&Number.isFinite(v));
  const maxLate=Math.max(0,...known),maxEarly=Math.max(0,...known.map(v=>-v));
  // Scale all six lanes equally; expand the represented range instead of clipping outliers.
