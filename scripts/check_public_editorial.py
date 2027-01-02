@@ -33,14 +33,14 @@ def payload(html):
     return raw, json.loads(raw)
 
 
-def validate(html, date):
+def validate(html, date, kinds=('st', 'notes')):
     raw, data = payload(html)
     assert set(data) == {'schema', 'date', 'fragments'}, 'Unexpected reader metadata'
     assert data['schema'] == 'ochap.editorial-fragments.v2' and data['date'] == date
     assert not (leak := FORBIDDEN.search(PAYLOAD.sub(b'', html).decode())), leak
     assert not (leak := FORBIDDEN.search(raw.decode())), leak
     ids = re.findall(rb'<article\b[^>]*\bid="(v\d+-r\d+)"', html)
-    keys = [rid.decode() + ':' + kind for rid in ids for kind in ('st', 'notes')]
+    keys = [rid.decode() + ':' + kind for rid in ids for kind in kinds]
     assert ids and len(ids) == len(set(ids))
     assert set(keys) == set(data['fragments'])
     assert keys == [key.decode() for key in re.findall(rb'data-rich-key="([^"]+)"', html)]
@@ -205,9 +205,9 @@ def renderer_test():
         env.pop('OCHAP_SOURCE_JSON', None)
         subprocess.run(['node',str(renderer),'--diagrams'],env=env,check=True,capture_output=True)
         html = (root/f'archives/{date}.html').read_bytes()
-        _, data = validate(html, date)
+        _, data = validate(html, date, kinds=('program', 'course', 'st', 'notes'))
         assert b'<footer>' not in html and b'<svg ' in data['fragments']['v18-r1:st'].encode()
-        assert '<td class="rank1">30<small>1位</small>' in html.decode()
+        assert '<td class="rank1">30<small>1位</small>' in data['fragments']['v18-r1:course']
         # 2026-12-02: local course data is retired even when supplied upstream.
         reader_text = html.decode() + ''.join(data['fragments'].values())
         assert '当地コース成績' not in reader_text
