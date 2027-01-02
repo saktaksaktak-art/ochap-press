@@ -13,7 +13,7 @@ check() {
   fi
 }
 check "index.html" "7b36242afd86c113dca56f935296be1f46a485b9" # 2026-12-22 owner-approved limited morning edition notice only
-check "scripts/render_ochap_frozen.mjs" "7d8a093bb2885650f090b6235c7bc5234d1ca75a" # 2026-12-15 director-approved grade scope/12-month data display only; new issues from Dec 16
+check "scripts/render_ochap_frozen.mjs" "82b13e18f5c6b5a2ff576dc975f130a13c3ef767" # 2027-01-02 owner-approved slit geometry for Jan 2+; previous grade scope and historical reader preserved
 check "scripts/reader_methods.mjs" "2398156ece5cc2f9b32571b8fd6d2b5b0b1da164" # 2026-12-15 director-approved provider grade contract; historical scopes preserved
 check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
 check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
