@@ -51,7 +51,11 @@
   heatmap.href = './bc-heatmap.html';
   heatmap.textContent = '成績ヒートマップ';
   heatmap.className = 'ochap-issue-refresh';
-  toolbar.append(label,chooser,refresh,heatmap);
+  const heatmapGemi = document.createElement('a');
+  heatmapGemi.href = './bc-heatmap-gemi.html';
+  heatmapGemi.textContent = 'Gemi兄ヒートマップ';
+  heatmapGemi.className = 'ochap-issue-refresh';
+  toolbar.append(label,chooser,refresh,heatmap,heatmapGemi);
 
   // Keep the existing latest-edition fallback, but never present it as the
   // requested unpublished date. No change to archive selection or result dates.
