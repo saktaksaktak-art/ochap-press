@@ -108,13 +108,14 @@ def build(date, root=ROOT, publication_reader=published_before):
     parser = NewspaperBets()
     parser.feed(source)
     articles, candidates, deadlines = {}, {}, {}
+    gemi_only_ids = set()
     late_ids = set(issue.get('post_deadline_reference_races') or [])
     for m in ARTICLE.finditer(source):
         attrs, rid, body = m.groups()
         match = ID.fullmatch(rid)
         header = re.search(r'<h2\b[^>]*>(.*?)</h2>', body, re.S)
         dl = re.search(r'\bdata-deadline="([^"]+)"', attrs)
-        if not match or not header or not dl or rid in articles:
+        if not match or not header or not dl or rid in articles or rid in gemi_only_ids:
             raise ValueError('invalid/duplicate race identity: ' + rid)
         venue, rn = map(int, match.groups())
         head = html_lib.unescape(re.sub(r'<[^>]+>', '', header[1])).strip()
@@ -126,13 +127,23 @@ def build(date, root=ROOT, publication_reader=published_before):
             attr = re.search(r'\bdata-' + key + r'="(\d+)"', attrs)
             if attr and int(attr[1]) != val:
                 raise ValueError('race attribute mismatch: ' + rid)
+        # Reporter-only cards are reader presentation, not Ocha forecast articles.
+        # Exclude only explicitly marked, verified reference cards containing no Ocha tickets.
+        if re.search(r'\bdata-ocha-unissued="true"', attrs):
+            if (not mixed or not re.search(r'\bdata-forecast-available="false"', attrs)
+                    or not re.search(r'\bdata-official-crosscheck="true"', attrs)
+                    or any(parser.rows.get(rid, {}).values())
+                    or parser.seen_groups.get(rid) or rid in parser.invalid_rows):
+                raise ValueError('invalid Gemi-only article: ' + rid)
+            gemi_only_ids.add(rid)
+            continue
         timing = re.search(r'\bdata-postdeadline-reference="([^"]+)"', attrs)
         late = rid in late_ids or (timing is not None and timing[1] != 'false')
         articles[rid] = (venue, rn, name[1], dl[1], late)
         if mixed and not late and timing is not None and timing[1] == 'false':
             candidates[rid] = m[0]
             deadlines[rid] = deadline
-    if len(articles) != published or set(parser.rows) - set(articles):
+    if len(articles) != published or set(parser.rows) - set(articles) - gemi_only_ids:
         raise ValueError('archive coverage mismatch')
     proofs = publication_reader(root, archive_path, candidates, deadlines) if mixed else {}
     gemi, gemi_hash = {}, None
