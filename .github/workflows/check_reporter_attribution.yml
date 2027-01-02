@@ -3,6 +3,32 @@ name: Check reporter attribution
 on:
   push:
     branches: [main]
+    paths:
+      - 'data/gemi/**'
+      - 'data/consensus/**'
+      - 'data/issue-index.json'
+      - 'archives/**'
+      - '.github/workflows/check_reporter_attribution.yml'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'assets/**'
+      - 'index.html'
+      - 'ochap_press_*.html'
+      - 'data/issue-source-*.json'
+      - 'gas/PressPublisher.gs'
+      - 'gas/BCHeatmapPublisher.gs'
+      - 'gas/OchaP_ResultsFlash_80Slots_Dispatcher.gs'
+      - 'data/bc-heatmap.json'
+      - 'data/public-performance.json'
+      - 'data/public-scorecards/**'
+      - 'data/reporter-period-daily.json'
+      - 'data/method-supplements/**'
+      - 'data/course-recovery/**'
+      - 'data/course-national/**'
+      - 'data/public-results/2026-11-15.json'
+      - 'data/public-results/2026-11-16.json'
+      - 'data/public-results/2026-11-19.json'
+      - 'data/public-results/2026-12-06.json'
   pull_request:
   workflow_dispatch:
 
