@@ -274,3 +274,52 @@ test('provider grade contract: new issue uses PG1, 12 months, matching roster an
   assert.equal((html.match(/class="ochap-method-section"/g)||[]).length,2);
   assert.equal(displayMonths({grade:'SG',boats:[]},date),12);
 });
+
+// Exercise the actual renderer functions without executing the publishing CLI.
+async function slitFunctions(issueDate){
+  const {readFileSync}=await import('node:fs');
+  const {runInNewContext}=await import('node:vm');
+  const source=readFileSync(new URL('../scripts/render_ochap_frozen.mjs',import.meta.url),'utf8');
+  const helpers=['e','num','stfmt','palette','textcol','svgtext'].map(name=>{
+    const line=source.split('\n').find(s=>s.startsWith('const '+name+'='));
+    assert.ok(line,'renderer helper '+name);
+    return line;
+  }).join('\n');
+  const start=source.indexOf('function richSlit(r,d){');
+  const end=source.indexOf('function rawCourse(d,b){',start);
+  assert.ok(start>=0 && end>start);
+  return runInNewContext(helpers+'\n'+source.slice(start,end)+'\n({richSlit,slitZeroGeometry})',{issueDate});
+}
+test('slit: zero-to-bow coordinate, signed ST and common spacing including outliers',async()=>{
+  const {slitZeroGeometry}=await slitFunctions('2027-01-02');
+  for(const values of [[0,.10,.18,null],[0,.66,-.42,null]]){
+    const g=slitZeroGeometry(values);
+    assert.equal(g.bow(0),g.zero);
+    assert.ok(g.scale>0);
+    assert.ok(g.bow(-.01)>g.zero && g.bow(.01)<g.zero);
+    assert.ok(Math.abs(g.bow(.10)-g.bow(.11)-g.scale/100)<1e-9);
+    for(const v of values.filter(v=>v!==null)){
+      assert.ok(g.bow(v)>=190-1e-9 && g.bow(v)<=480+1e-9);
+    }
+  }
+});
+test('slit: Jan 2+ SVG follows coordinates and never plots unobserved historical zero',async()=>{
+  const {richSlit,slitZeroGeometry}=await slitFunctions('2027-01-02');
+  const r={venue_name:'試験場',race_number:1};
+  const boats=[.08,.12,0,null,.2,.16].map((v,i)=>({boat:i+1,name:'試験 '+(i+1),
+    course:{averageST:v,starts:i===5?0:15},program:{average_start_timing:.15}})).reverse();
+  const d={boats};const before=JSON.stringify(d);const svg=richSlit(r,d);
+  const g=slitZeroGeometry([.08,.12,.2]);
+  assert.match(svg,new RegExp('data-zero-x="'+g.zero+'"'));
+  const observed=[...svg.matchAll(/data-st="([^"]+)" data-bow-x="([^"]+)"/g)];
+  assert.deepEqual(observed.map(m=>Number(m[1])),[.08,.12,.2]);
+  for(const m of observed) assert.ok(Math.abs(Number(m[2])-g.bow(Number(m[1])))<1e-9);
+  assert.equal((svg.match(/位置未取得/g)||[]).length,3);
+  assert.match(svg,/L0 -3/); // outer bow tip at the signed ST anchor
+  assert.match(svg,/L-1\.4 -2\.6/); // outline inset so stroke cannot overrun it
+  assert.match(svg,/過去平均・展示値ではない/);
+  assert.equal(JSON.stringify(d),before);
+  const legacy=(await slitFunctions('2027-01-01')).richSlit(r,d);
+  assert.match(legacy,/viewBox="0 0 640 320"/);
+  assert.doesNotMatch(legacy,/data-zero-x=|data-bow-x=/);
+});
