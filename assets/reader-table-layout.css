@@ -7,6 +7,12 @@ html body #ochap-public-panels table :is(th,td){min-width:0;white-space:normal;o
 html body .ochap-method-table{background:white;color:#172a45}
 html body .ochap-method-table thead th{background:#152c4c;color:#fff;text-align:center}
 html body .ochap-method-table :is(td,th){padding:4px 1px;text-align:center;font-variant-numeric:tabular-nums}
+html body .ochap-method-table col:nth-child(1){width:12%}
+html body .ochap-method-table col:nth-child(2),
+html body .ochap-method-table col:nth-child(5){width:17%}
+html body .ochap-method-table col:nth-child(3),
+html body .ochap-method-table col:nth-child(4){width:16%}
+html body .ochap-method-table col:nth-child(6){width:22%}
 .ochap-method-table :is(.method-kind,.method-rank){display:block;font-size:11px;line-height:1.2}
 :is(.ochap-method-table,.ochap-grade-course) .method-1{background:#ffdfb8;color:#743100;font-weight:700}
 :is(.ochap-method-table,.ochap-grade-course) .method-2{background:#e5edf7;color:#19365c;font-weight:700}

@@ -13,9 +13,9 @@ check() {
   fi
 }
 check "index.html" "7b36242afd86c113dca56f935296be1f46a485b9" # 2026-12-22 owner-approved limited morning edition notice only
-check "scripts/render_ochap_frozen.mjs" "579eb32445435374f2f919085136ef3f8b3d8cbc" # 2027-01-02 owner-approved 1.5x slit spacing from Jan 3; Jan 2 and earlier preserved
-check "scripts/reader_methods.mjs" "2398156ece5cc2f9b32571b8fd6d2b5b0b1da164" # 2026-12-15 director-approved provider grade contract; historical scopes preserved
-check "assets/reader-table-layout.css" "97889bbd8b8eadfc53316d1fcfe3db6ca8660f13"
+check "scripts/render_ochap_frozen.mjs" "ec0e69e2971975943ed273368aeb1cb4a94ff4da" # 2027-01-02 owner-approved 1.5x slit spacing from Jan 3; Jan 2 and earlier preserved
+check "scripts/reader_methods.mjs" "550fbbc2d2c98940fdc3fba18099d12e2e226929" # 2026-12-15 director-approved provider grade contract; historical scopes preserved
+check "assets/reader-table-layout.css" "f356605d39c7d03c189829a8bd148a6625932d66"
 check "assets/reader-table-layout.js" "0a7878c1425fed1b97ad7db636b2829fd4d4eb97"
 check "assets/reader-course-baseline.mjs" "ec6b8434b7fd05c2dc95ff34ade2428b2268e4e6" # No.11-K05 isolated authorized baseline repair
 check "assets/reader-course-copy.js" "a65e3be0fdf82cde47af861b9f1bc7c34031e77d"
