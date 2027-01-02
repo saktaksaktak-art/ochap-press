@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "date": "2027-01-02",
   "status": "API_RESULTS_REFERENCE_ONLY",
-  "checked_at_jst": "2027-01-02T20:08:34+09:00",
+  "checked_at_jst": "2027-01-02T20:18:33+09:00",
   "not_formal_m0": true,
   "not_formal_bc": true,
   "races": [
@@ -1726,6 +1726,183 @@
       "exacta_popularity": 2,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20270102&jcd=01&rno=9",
       "popularity_observed_at_jst": "2027-01-02T19:48:30+09:00"
+    },
+    {
+      "venue": "桐生",
+      "venue_code": 1,
+      "race_no": 10,
+      "order": [
+        2,
+        1,
+        6
+      ],
+      "method": "差し",
+      "trifecta_payout_yen": 3560,
+      "official_confirmed": false,
+      "result_status": "API_REPORTED",
+      "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2027/20270102.json",
+      "source_observed_at_jst": "2027-01-02T20:18:26+09:00",
+      "api_result": {
+        "date": "2027-01-02",
+        "stadium_number": 1,
+        "race_number": 10,
+        "wind_speed_source": "6m",
+        "wind_speed": 6,
+        "wind_direction_number_source": "北北東",
+        "wind_direction_number": 2,
+        "wave_height_source": "5cm",
+        "wave_height": 5,
+        "weather_number_source": "晴",
+        "weather_number": 1,
+        "air_temperature_source": "-1.0℃",
+        "air_temperature": -1,
+        "water_temperature_source": "6.0℃",
+        "water_temperature": 6,
+        "technique_number_source": "差し",
+        "technique_number": 2,
+        "remarks": null,
+        "racers": {
+          "1": {
+            "entry_number": 1,
+            "course_number": 1,
+            "start_timing_source": ".24",
+            "start_timing": 0.24,
+            "place_number_source": "2",
+            "place_number": 2,
+            "number_source": "5216",
+            "number": 5216,
+            "name": "長谷川 晴哉"
+          },
+          "2": {
+            "entry_number": 2,
+            "course_number": 2,
+            "start_timing_source": ".27",
+            "start_timing": 0.27,
+            "place_number_source": "1",
+            "place_number": 1,
+            "number_source": "5066",
+            "number": 5066,
+            "name": "鈴木 孝明"
+          },
+          "3": {
+            "entry_number": 3,
+            "course_number": 3,
+            "start_timing_source": ".24",
+            "start_timing": 0.24,
+            "place_number_source": "4",
+            "place_number": 4,
+            "number_source": "3655",
+            "number": 3655,
+            "name": "本橋 克洋"
+          },
+          "4": {
+            "entry_number": 4,
+            "course_number": 4,
+            "start_timing_source": ".19",
+            "start_timing": 0.19,
+            "place_number_source": "5",
+            "place_number": 5,
+            "number_source": "4888",
+            "number": 4888,
+            "name": "金児 隆太"
+          },
+          "5": {
+            "entry_number": 5,
+            "course_number": 5,
+            "start_timing_source": ".13",
+            "start_timing": 0.13,
+            "place_number_source": "6",
+            "place_number": 6,
+            "number_source": "4976",
+            "number": 4976,
+            "name": "金山 立樹"
+          },
+          "6": {
+            "entry_number": 6,
+            "course_number": 6,
+            "start_timing_source": ".11",
+            "start_timing": 0.11,
+            "place_number_source": "3",
+            "place_number": 3,
+            "number_source": "3686",
+            "number": 3686,
+            "name": "鳥居塚 孝博"
+          }
+        },
+        "payouts": {
+          "trifecta": [
+            {
+              "combination": "2-1-6",
+              "amount": 3560,
+              "label": null
+            }
+          ],
+          "trio": [
+            {
+              "combination": "1=2=6",
+              "amount": 520,
+              "label": null
+            }
+          ],
+          "exacta": [
+            {
+              "combination": "2-1",
+              "amount": 930,
+              "label": null
+            }
+          ],
+          "quinella": [
+            {
+              "combination": "1=2",
+              "amount": 130,
+              "label": null
+            }
+          ],
+          "quinella_place": [
+            {
+              "combination": "1=2",
+              "amount": 180,
+              "label": null
+            },
+            {
+              "combination": "2=6",
+              "amount": 600,
+              "label": null
+            },
+            {
+              "combination": "1=6",
+              "amount": 350,
+              "label": null
+            }
+          ],
+          "win": [
+            {
+              "combination": "2",
+              "amount": 280,
+              "label": null
+            }
+          ],
+          "place": [
+            {
+              "combination": "2",
+              "amount": 100,
+              "label": null
+            },
+            {
+              "combination": "1",
+              "amount": 100,
+              "label": null
+            }
+          ]
+        },
+        "refunds": []
+      },
+      "exacta_payout_yen": 930,
+      "refund_boats": [],
+      "trifecta_popularity": 13,
+      "exacta_popularity": 4,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20270102&jcd=01&rno=10",
+      "popularity_observed_at_jst": "2027-01-02T20:18:28+09:00"
     },
     {
       "venue": "江戸川",
@@ -17289,8 +17466,8 @@
       ],
       "method": "差し",
       "trifecta_payout_yen": 15830,
-      "official_confirmed": false,
-      "result_status": "API_REPORTED",
+      "official_confirmed": true,
+      "result_status": "CONFIRMED_OFFICIAL_PUBLIC",
       "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2027/20270102.json",
       "source_observed_at_jst": "2027-01-02T20:08:29+09:00",
       "api_result": {
@@ -17453,7 +17630,23 @@
       "trifecta_popularity": 28,
       "exacta_popularity": 9,
       "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20270102&jcd=15&rno=10",
-      "popularity_observed_at_jst": "2027-01-02T20:08:30+09:00"
+      "popularity_observed_at_jst": "2027-01-02T20:08:30+09:00",
+      "official_confirmation_kind": "official_result_list_v1",
+      "official_result_source_ref": "https://www.boatrace.jp/owpc/pc/race/resultlist?hd=20270102&jcd=15",
+      "official_html_sha256": "c17b7ff0c326fd381189f53ea9c5f495e5bbe0a61baac65ced9970aa4a8f3e43",
+      "source_confirmed_at_jst": "2027-01-02T20:18:28+09:00",
+      "official_list_evidence": {
+        "order": [
+          3,
+          2,
+          5
+        ],
+        "method": "差し",
+        "trifecta_payout_yen": 15830,
+        "exacta_payout_yen": 3750,
+        "refund_boats": [],
+        "race_no": 10
+      }
     },
     {
       "venue": "児島",
@@ -31807,8 +32000,185 @@
         "refund_boats": [],
         "race_no": 5
       }
+    },
+    {
+      "venue": "大村",
+      "venue_code": 24,
+      "race_no": 6,
+      "order": [
+        1,
+        4,
+        6
+      ],
+      "method": "逃げ",
+      "trifecta_payout_yen": 1230,
+      "official_confirmed": false,
+      "result_status": "API_REPORTED",
+      "result_source_ref": "https://boatraceopenapi.github.io/api/v1/2027/20270102.json",
+      "source_observed_at_jst": "2027-01-02T20:18:26+09:00",
+      "api_result": {
+        "date": "2027-01-02",
+        "stadium_number": 24,
+        "race_number": 6,
+        "wind_speed_source": "7m",
+        "wind_speed": 7,
+        "wind_direction_number_source": "南",
+        "wind_direction_number": 9,
+        "wave_height_source": "6cm",
+        "wave_height": 6,
+        "weather_number_source": "雨",
+        "weather_number": 3,
+        "air_temperature_source": "8.0℃",
+        "air_temperature": 8,
+        "water_temperature_source": "11.0℃",
+        "water_temperature": 11,
+        "technique_number_source": "逃げ",
+        "technique_number": 1,
+        "remarks": null,
+        "racers": {
+          "1": {
+            "entry_number": 1,
+            "course_number": 1,
+            "start_timing_source": ".18",
+            "start_timing": 0.18,
+            "place_number_source": "1",
+            "place_number": 1,
+            "number_source": "4603",
+            "number": 4603,
+            "name": "谷川 将太"
+          },
+          "2": {
+            "entry_number": 2,
+            "course_number": 2,
+            "start_timing_source": ".22",
+            "start_timing": 0.22,
+            "place_number_source": "4",
+            "place_number": 4,
+            "number_source": "3964",
+            "number": 3964,
+            "name": "宮地 博士"
+          },
+          "3": {
+            "entry_number": 3,
+            "course_number": 3,
+            "start_timing_source": ".21",
+            "start_timing": 0.21,
+            "place_number_source": "5",
+            "place_number": 5,
+            "number_source": "4241",
+            "number": 4241,
+            "name": "大串 重幸"
+          },
+          "4": {
+            "entry_number": 4,
+            "course_number": 4,
+            "start_timing_source": ".25",
+            "start_timing": 0.25,
+            "place_number_source": "2",
+            "place_number": 2,
+            "number_source": "4822",
+            "number": 4822,
+            "name": "百武 翔"
+          },
+          "5": {
+            "entry_number": 5,
+            "course_number": 6,
+            "start_timing_source": ".24",
+            "start_timing": 0.24,
+            "place_number_source": "6",
+            "place_number": 6,
+            "number_source": "5446",
+            "number": 5446,
+            "name": "長嶺 真李愛"
+          },
+          "6": {
+            "entry_number": 6,
+            "course_number": 5,
+            "start_timing_source": ".15",
+            "start_timing": 0.15,
+            "place_number_source": "3",
+            "place_number": 3,
+            "number_source": "4259",
+            "number": 4259,
+            "name": "真庭 明志"
+          }
+        },
+        "payouts": {
+          "trifecta": [
+            {
+              "combination": "1-4-6",
+              "amount": 1230,
+              "label": null
+            }
+          ],
+          "trio": [
+            {
+              "combination": "1=4=6",
+              "amount": 540,
+              "label": null
+            }
+          ],
+          "exacta": [
+            {
+              "combination": "1-4",
+              "amount": 490,
+              "label": null
+            }
+          ],
+          "quinella": [
+            {
+              "combination": "1=4",
+              "amount": 290,
+              "label": null
+            }
+          ],
+          "quinella_place": [
+            {
+              "combination": "1=4",
+              "amount": 180,
+              "label": null
+            },
+            {
+              "combination": "1=6",
+              "amount": 190,
+              "label": null
+            },
+            {
+              "combination": "4=6",
+              "amount": 320,
+              "label": null
+            }
+          ],
+          "win": [
+            {
+              "combination": "1",
+              "amount": 140,
+              "label": null
+            }
+          ],
+          "place": [
+            {
+              "combination": "1",
+              "amount": 100,
+              "label": null
+            },
+            {
+              "combination": "4",
+              "amount": 160,
+              "label": null
+            }
+          ]
+        },
+        "refunds": []
+      },
+      "exacta_payout_yen": 490,
+      "refund_boats": [],
+      "trifecta_popularity": 5,
+      "exacta_popularity": 2,
+      "popularity_source_ref": "https://www.boatrace.jp/owpc/pc/race/raceresult?hd=20270102&jcd=24&rno=6",
+      "popularity_observed_at_jst": "2027-01-02T20:18:27+09:00"
     }
   ],
   "source_policy": "Unified third-party API plus official venue-list reader verification; formal BC is separate.",
-  "result_changed_at_jst": "2027-01-02T20:08:35+09:00"
+  "result_changed_at_jst": "2027-01-02T20:18:33+09:00"
 }
